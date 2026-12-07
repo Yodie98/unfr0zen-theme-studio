@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "id": "solstice",
+  "name": "Solstice",
+  "version": "0.1.0",
+  "api": 1,
+  "author": {
+    "name": "yodie",
+    "url": "https://github.com/Yodie98"
+  },
+  "license": "MIT AND OFL-1.1",
+  "description": "A dark obsidian dial with subtle mode-tinted atmosphere, smooth heating and cooling animations, a turn-revealed tick scale, Eco limits, and a compact outdoor forecast bar.",
+  "translations": {
+    "cs": {
+      "description": "Tmavý obsidiánový ciferník s jemným barevným nádechem režimu, animacemi vytápění a chlazení, otočnou stupnicí, limity Eco a kompaktním pruhem předpovědi počasí."
+    },
+    "da": {
+      "description": "En mørk obsidian-skive med diskret tilstandsfarve, flydende varme- og køleanimationer, drejeaktiveret skala, Eco-grænser og en kompakt vejrudsigt."
+    },
+    "de": {
+      "description": "Ein dunkles Obsidian-Zifferblatt mit dezenter Modus-Tönung, sanften Heiz- und Kühlanimationen, drehaktivierter Skala, Eco-Grenzen und kompakter Wettervorschau."
+    },
+    "es": {
+      "description": "Una esfera obsidiana oscura con ambiente teñido según el modo, animaciones de calefacción y refrigeración, escala activada al girar, límites Eco y barra compacta del tiempo."
+    },
+    "fr": {
+      "description": "Un cadran obsidienne sombre à l'atmosphère teintée selon le mode, avec animations de chauffage et de climatisation, graduation révélée à la rotation, limites Éco et barre météo compacte."
+    },
+    "it": {
+      "description": "Un quadrante ossidiana scuro con atmosfera tinta in base alla modalità, animazioni di riscaldamento e raffrescamento, scala rivelata alla rotazione, limiti Eco e barra meteo compatta."
+    },
+    "nb": {
+      "description": "En mørk obsidian-skive med dempet modusfarge, flytende varme- og kjøleanimasjoner, dreieaktivert skala, Eco-grenser og en kompakt værmelding."
+    },
+    "nl": {
+      "description": "Een donkere obsidiaan wijzerplaat met subtiele modusgloed, vloeiende verwarmings- en koelanimaties, draaibare schaal, Eco-grenzen en een compacte weersbalk."
+    },
+    "pl": {
+      "description": "Ciemna obsydianowa tarcza z subtelnym kolorem trybu, animacjami grzania i chłodzenia, skalą ujawnianą przy obrocie, limitami Eco i kompaktowym paskiem pogody."
+    },
+    "pt-BR": {
+      "description": "Um mostrador obsidiana escuro com brilho sutil por modo, animações de aquecimento e resfriamento, escala revelada ao girar, limites Eco e barra compacta de previsão do tempo."
+    },
+    "sv": {
+      "description": "En mörk obsidian-urtavla med diskret lägeston, mjuka värme- och kyleffekter, vridaktiverad skala, Eco-gränser och en kompakt väderprognos."
+    },
+    "zh-Hans": {
+      "description": "深邃黑曜石表盘，带柔和模式氛围光、流畅制热与制冷动画、旋转显现的精密刻度、节能上下限与精简户外天气范围条。"
+    }
+  }
+}

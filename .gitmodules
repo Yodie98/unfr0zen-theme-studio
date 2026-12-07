@@ -1,0 +1,3 @@
+[submodule "vendor/unfr0zen"]
+	path = vendor/unfr0zen
+	url = https://github.com/unfr0zen/unfr0zen.git

@@ -1,0 +1,77 @@
+# unfr0zen Theme Studio
+
+An interactive, hot-reloading desktop studio and AI-friendly workshop for building and deploying custom Lua home screen themes for **[unfr0zen](https://github.com/unfr0zen/unfr0zen)** Nest thermostats.
+
+It embeds `unfr0zen`'s exact `nestlocal-theme` Lua 5.1 sandbox and software renderer (`tiny-skia` + `fontdue`) — so what you preview on your desktop is pixel-for-pixel what renders on your thermostat.
+
+---
+
+## Fastest Start: Copy This Prompt to Your AI Agent
+
+Requires [Rust](https://rustup.rs/) (`cargo`). Copy this block (click the copy icon in the top-right) and paste it straight into Claude Code, Cursor, Codex, Antigravity, or any coding agent — no manual setup needed:
+
+```text
+Clone https://github.com/Yodie98/unfr0zen-theme-studio.git with --recursive, read AGENTS.md, and launch unfr0zen Theme Studio in the background with `./run.sh`. Then create a new stock-unfr0zen theme under themes/<name>/ based on this description: <describe the style, colors, typography, and animations you want>. Verify it with `./run.sh --check <name>` (320px & 480px) and inspect `./run.sh --grid <name> previews/<name>-grid.png` so I can test it live in the Studio window.
+```
+
+Once Studio is open, you can also copy ready-made **New Theme** and **Edit Theme** prompts directly from the **Advanced** tab.
+
+---
+
+## Features
+
+- **Live hot-reload:** Save any `.lua` file and the circular Nest dial updates automatically within 250 ms.
+- **Both Nest display sizes:** Switch between **Gen 3 (480px)** and **Gen 1 / 2 / E (320px)** live from the top bar.
+- **Complete stock `unfr0zen` simulator:** Organized across three clean tabs:
+  - **General:** Mode (`Heat`, `Cool`, `Heat·Cool`, `Eco`, `Off`), HVAC activity, Target / Heat-Cool range & dial focus, Indoor temp, Humidity, Time to target, and Outdoor Weather (all 15 HA conditions + `none`, temp, humidity, forecast).
+  - **System:** Clock (`12h` / `24h`, live/manual, Dawn/Noon/Dusk/Night), Status flags (`Leaf`, `Fan`, `Early-On`, `Sunblock`, `Aux Heat`, `Emergency`, `PIN Lock`), Eco & Safety limits, and collapsible Wiring & Multi-Stage options.
+  - **Advanced:** Push & activate themes straight to your Nest over **SSH**, test SSH connectivity, switch back to the Stock dial, run the built-in 12-scene validator (at both 320px & 480px), export circular PNGs, 2×2 showcase grids, or `.tar.gz` bundles with a native Save dialog, and copy AI agent prompts.
+- **Built for stock `unfr0zen` & `unfr0zen/themes`:** Every theme you build works on stock `unfr0zen` out of the box and can be submitted directly to the [community theme catalog](https://github.com/unfr0zen/themes).
+- **Side-by-side Custom + Built-in browsing:** Compare your custom `themes/` folder against `unfr0zen`'s built-in reference themes.
+
+---
+
+## Manual Quickstart
+
+```sh
+git clone --recursive https://github.com/Yodie98/unfr0zen-theme-studio.git
+cd unfr0zen-theme-studio
+./run.sh solstice
+```
+
+### CLI Commands
+
+```sh
+# Launch interactive Studio on a specific theme
+./run.sh starter
+
+# Validate a theme across 12 stock scenes at both 320px and 480px
+./run.sh --check solstice
+
+# Render a 2x2 showcase grid PNG
+./run.sh --grid solstice previews/solstice-showcase.png
+
+# Render a single circular snapshot PNG
+./run.sh --snapshot solstice previews/heat.png heat 14 heating 0 partlycloudy
+
+# Preview themes from another directory
+./run.sh --themes-dir /path/to/my/themes
+```
+
+### Deploying to a Thermostat (SSH)
+
+Use the **Advanced** tab inside Studio, or run the CLI script:
+
+```sh
+./deploy.sh solstice root@<thermostat-ip>
+# or set NEST_HOST=root@<thermostat-ip> (optional: NEST_SSH_PASS=...)
+```
+
+Copies the theme atomically to `/media/scratch/.unfr0zen/themes/<id>` and triggers an immediate live reload on the thermostat.
+
+---
+
+## Included Themes
+
+- **`themes/starter/`** — Minimal ~150-line template covering every stock thermostat mode, ring turn, humidity, clock, and layer caching.
+- **`themes/solstice/`** — Dark obsidian climate dial with subtle mode-tinted atmosphere, smooth heating and cooling animations, turn-revealed tick scale, Eco `MIN`/`MAX` + Safety limits, bespoke vector weather glyphs, animated rain/snow/lightning, outdoor thermal range bar, and Leaf/PIN Lock indicators.
