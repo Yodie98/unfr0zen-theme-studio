@@ -1,8 +1,10 @@
 # unfr0zen Theme Studio
 
-An interactive, hot-reloading desktop studio and AI-friendly workshop for building and deploying custom Lua home screen themes for **[unfr0zen](https://github.com/unfr0zen/unfr0zen)** Nest thermostats.
+An interactive, hot-reloading desktop studio and AI-friendly workshop for building and deploying custom Lua home screen themes for **[unfr0zen](https://github.com/unfr0zen/unfr0zen)** Nest thermostats on **macOS, Linux, and Windows**.
 
 It embeds `unfr0zen`'s exact `nestlocal-theme` Lua 5.1 sandbox and software renderer (`tiny-skia` + `fontdue`) — so what you preview on your desktop is pixel-for-pixel what renders on your thermostat.
+
+![unfr0zen Theme Studio](assets/studio-screenshot.png)
 
 ---
 
@@ -11,7 +13,7 @@ It embeds `unfr0zen`'s exact `nestlocal-theme` Lua 5.1 sandbox and software rend
 Requires [Rust](https://rustup.rs/) (`cargo`). Copy this block (click the copy icon in the top-right) and paste it straight into Claude Code, Cursor, Codex, Antigravity, or any coding agent — no manual setup needed:
 
 ```text
-Clone https://github.com/Yodie98/unfr0zen-theme-studio.git with --recursive, read AGENTS.md, and launch unfr0zen Theme Studio in the background with `./run.sh`. Then create a new stock-unfr0zen theme under themes/<name>/ based on this description: <describe the style, colors, typography, and animations you want>. Verify it with `./run.sh --check <name>` (320px & 480px) and inspect `./run.sh --grid <name> previews/<name>-grid.png` so I can test it live in the Studio window.
+Clone https://github.com/Yodie98/unfr0zen-theme-studio.git with --recursive, read AGENTS.md, and launch unfr0zen Theme Studio in the background (`./run.sh` on macOS/Linux or `.\run.ps1` on Windows). Then create a new stock-unfr0zen theme under themes/<name>/ based on this description: <describe the style, colors, typography, and animations you want>. Verify it with `--check <name>` (320px & 480px) and inspect `--grid <name> previews/<name>-grid.png` so I can test it live in the Studio window.
 ```
 
 Once Studio is open, you can also copy ready-made **New Theme** and **Edit Theme** prompts directly from the **Advanced** tab.
@@ -33,10 +35,17 @@ Once Studio is open, you can also copy ready-made **New Theme** and **Edit Theme
 
 ## Manual Quickstart
 
+Requires [Rust](https://rustup.rs/) (`cargo`) on macOS, Linux, or Windows.
+
 ```sh
 git clone --recursive https://github.com/Yodie98/unfr0zen-theme-studio.git
 cd unfr0zen-theme-studio
+
+# macOS / Linux
 ./run.sh solstice
+
+# Windows (PowerShell)
+.\run.ps1 solstice
 ```
 
 ### CLI Commands

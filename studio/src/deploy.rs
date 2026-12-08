@@ -63,7 +63,31 @@ impl AskPassGuard {
                 .map_err(|e| format!("failed to secure ssh askpass: {e}"))?;
             Ok(Self { path: Some(file) })
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        {
+            let file = std::env::temp_dir().join(format!(
+                "unfr0zen-studio-askpass-{}-{}.cmd",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_nanos())
+            ));
+            let mut escaped = String::with_capacity(password.len());
+            for ch in password.chars() {
+                match ch {
+                    '%' => escaped.push_str("%%"),
+                    '^' | '&' | '|' | '<' | '>' => {
+                        escaped.push('^');
+                        escaped.push(ch);
+                    }
+                    _ => escaped.push(ch),
+                }
+            }
+            let body = format!("@echo off\r\necho {escaped}\r\n");
+            std::fs::write(&file, body).map_err(|e| format!("failed to prepare ssh askpass: {e}"))?;
+            Ok(Self { path: Some(file) })
+        }
+        #[cfg(not(any(unix, windows)))]
         {
             Ok(Self { path: None })
         }
@@ -90,11 +114,16 @@ fn ssh_command(cfg: &SshConfig, askpass: &AskPassGuard, remote_cmd: &str) -> Res
     let target = cfg.target()?;
     let mut cmd = Command::new("ssh");
     askpass.apply(&mut cmd);
+    let known_hosts = if cfg!(windows) {
+        "UserKnownHostsFile=NUL"
+    } else {
+        "UserKnownHostsFile=/dev/null"
+    };
     cmd.args([
         "-o",
         "StrictHostKeyChecking=no",
         "-o",
-        "UserKnownHostsFile=/dev/null",
+        known_hosts,
         "-o",
         "ConnectTimeout=5",
         "-p",

@@ -266,11 +266,14 @@ pub struct StudioApp {
     check_report: Option<Result<CheckReport, String>>,
     top_pill_w: f32,
     bottom_pill_w: f32,
+    screenshot_out: Option<PathBuf>,
+    screenshot_requested: bool,
+    frames_drawn: u32,
     visuals_applied: bool,
 }
 
 impl StudioApp {
-    pub fn new(sources: Vec<ThemeSource>, initial: Option<String>) -> Self {
+    pub fn new(sources: Vec<ThemeSource>, initial: Option<String>, screenshot_out: Option<PathBuf>) -> Self {
         let mut source_idx = 0;
         let mut available = sources.first().map_or_else(Vec::new, |s| discover_themes(&s.dir));
         let mut selected = String::new();
@@ -327,6 +330,9 @@ impl StudioApp {
             check_report: None,
             top_pill_w: 0.0,
             bottom_pill_w: 0.0,
+            screenshot_out,
+            screenshot_requested: false,
+            frames_drawn: 0,
             visuals_applied: false,
         };
         app.load_selected();
@@ -930,16 +936,20 @@ impl StudioApp {
                     .on_hover_text("Copy a ready-to-paste prompt for creating a new theme with your AI agent")
                     .clicked()
                 {
-                    let prompt = "Read AGENTS.md in this repo. Create a new stock-unfr0zen theme under themes/<my-theme>/ starting from themes/starter/ based on this design: <describe your theme look, colors, layout, and animations here>. Keep unfr0zen Theme Studio open for live preview, run `./run.sh --check <my-theme>` to verify all 12 scenes at 320px and 480px, and render `./run.sh --grid <my-theme> previews/<my-theme>-grid.png` so you can visually inspect the result.";
-                    ctx.copy_text(prompt.into());
+                    let launcher = if cfg!(windows) { r".\run.ps1" } else { "./run.sh" };
+                    let prompt = format!(
+                        "Read AGENTS.md in this repo. Create a new stock-unfr0zen theme under themes/<my-theme>/ starting from themes/starter/ based on this design: <describe your theme look, colors, layout, and animations here>. Keep unfr0zen Theme Studio open for live preview, run `{launcher} --check <my-theme>` to verify all 12 scenes at 320px and 480px, and render `{launcher} --grid <my-theme> previews/<my-theme>-grid.png` so you can visually inspect the result."
+                    );
+                    ctx.copy_text(prompt);
                     self.set_toast("Copied New Theme AI prompt to clipboard");
                 }
                 if outline_button(ui, &format!("Copy Edit '{current}' Prompt"))
                     .on_hover_text("Copy a prompt targeting the currently selected theme")
                     .clicked()
                 {
+                    let launcher = if cfg!(windows) { r".\run.ps1" } else { "./run.sh" };
                     let prompt = format!(
-                        "Read AGENTS.md in this repo. Edit the theme in themes/{current}/ to make these changes: <describe changes here>. unfr0zen Theme Studio is open and hot-reloads automatically; after editing, run `./run.sh --check {current}` and inspect `./run.sh --grid {current} previews/{current}-grid.png` to verify both 320px and 480px."
+                        "Read AGENTS.md in this repo. Edit the theme in themes/{current}/ to make these changes: <describe changes here>. unfr0zen Theme Studio is open and hot-reloads automatically; after editing, run `{launcher} --check {current}` and inspect `{launcher} --grid {current} previews/{current}-grid.png` to verify both 320px and 480px."
                     );
                     ctx.copy_text(prompt);
                     self.set_toast(format!("Copied Edit '{current}' AI prompt to clipboard"));
@@ -960,6 +970,26 @@ impl eframe::App for StudioApp {
         if !self.visuals_applied {
             apply_shadcn_visuals(&ctx);
             self.visuals_applied = true;
+        }
+        self.frames_drawn = self.frames_drawn.saturating_add(1);
+        if let Some(out_path) = self.screenshot_out.clone() {
+            let captured = ctx.input(|i| {
+                i.raw.events.iter().find_map(|e| match e {
+                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                    _ => None,
+                })
+            });
+            if let Some(img) = captured {
+                let w = img.size[0] as u32;
+                let h = img.size[1] as u32;
+                let bytes: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_srgba_unmultiplied()).collect();
+                let _ = save_png(&out_path, &bytes, w, h);
+                self.screenshot_out = None;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            } else if !self.screenshot_requested && self.frames_drawn >= 12 {
+                self.screenshot_requested = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+            }
         }
 
         // Hot-reload poll every 250ms.

@@ -131,6 +131,7 @@ fn main() -> eframe::Result<()> {
     let mut snapshot_args: Option<Vec<String>> = None;
     let mut grid_args: Option<Vec<String>> = None;
     let mut check_args: Option<Vec<String>> = None;
+    let mut screenshot_out: Option<PathBuf> = None;
     let mut initial: Option<String> = None;
 
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
@@ -144,6 +145,13 @@ fn main() -> eframe::Result<()> {
             "--themes-dir" => {
                 if let Some(p) = raw_args.get(i + 1) {
                     custom_dir = Some(PathBuf::from(p));
+                    i += 2;
+                    continue;
+                }
+            }
+            "--screenshot" => {
+                if let Some(p) = raw_args.get(i + 1) {
+                    screenshot_out = Some(PathBuf::from(p));
                     i += 2;
                     continue;
                 }
@@ -214,6 +222,6 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "unfr0zen Theme Studio",
         options,
-        Box::new(move |_cc| Ok(Box::new(StudioApp::new(sources, initial)))),
+        Box::new(move |_cc| Ok(Box::new(StudioApp::new(sources, initial, screenshot_out)))),
     )
 }

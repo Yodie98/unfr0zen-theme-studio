@@ -7,7 +7,8 @@ This repository lets you design, live-preview, visually verify, and SSH-deploy c
 1. **Create or select a theme folder** under `themes/<id>/` (lowercase ASCII letters, digits, `-`, `_` only; copy `themes/starter/` as a clean starting point, or inspect `themes/solstice/` and `vendor/unfr0zen/crates/nestlocal/themes/` for advanced patterns).
 2. **Launch unfr0zen Theme Studio in the background** so the user can interactively test every mode, ring step, display size (`Gen 3 (480px)` / `Gen 1 / 2 / E (320px)`), weather condition, and flag live:
    ```sh
-   ./run.sh <id>
+   ./run.sh <id>        # macOS / Linux
+   .\run.ps1 <id>       # Windows (PowerShell)
    ```
    Studio hot-reloads automatically within 250 ms whenever you edit any file in `themes/<id>/`.
 3. **Iterate & self-verify visually:**
