@@ -10,10 +10,10 @@ It embeds `unfr0zen`'s exact `nestlocal-theme` Lua 5.1 sandbox and software rend
 
 ## Fastest Start: Copy This Prompt to Your AI Agent
 
-Requires [Rust](https://rustup.rs/) (`cargo`). Copy this block (click the copy icon in the top-right) and paste it straight into Claude Code, Cursor, Codex, Antigravity, or any coding agent — no manual setup needed:
+**No Rust required** — `./run.sh` and `.\run.ps1` automatically download the prebuilt binary for macOS, Linux, or Windows (and fall back to `cargo` if you want to build from source). Copy this block and paste it into Claude Code, Cursor, Codex, Antigravity, or any coding agent to set everything up and launch Studio:
 
 ```text
-Clone https://github.com/Yodie98/unfr0zen-theme-studio.git with --recursive, read AGENTS.md, and launch unfr0zen Theme Studio in the background (`./run.sh` on macOS/Linux or `.\run.ps1` on Windows). Then create a new stock-unfr0zen theme under themes/<name>/ based on this description: <describe the style, colors, typography, and animations you want>. Verify it with `--check <name>` (320px & 480px) and inspect `--grid <name> previews/<name>-grid.png` so I can test it live in the Studio window.
+Clone https://github.com/Yodie98/unfr0zen-theme-studio.git with --recursive, read AGENTS.md to learn the unfr0zen theme API and workflow, and launch unfr0zen Theme Studio in the background (`./run.sh` on macOS/Linux or `.\run.ps1` on Windows). Don't create a theme yet — once the studio window is open and everything is ready, let me know and ask what theme I'd like to build.
 ```
 
 Once Studio is open, you can also copy ready-made **New Theme** and **Edit Theme** prompts directly from the **Advanced** tab.
@@ -35,7 +35,7 @@ Once Studio is open, you can also copy ready-made **New Theme** and **Edit Theme
 
 ## Manual Quickstart
 
-Requires [Rust](https://rustup.rs/) (`cargo`) on macOS, Linux, or Windows.
+Works out of the box on macOS, Linux, and Windows via [prebuilt binaries](https://github.com/Yodie98/unfr0zen-theme-studio/releases) (or builds from source automatically if [Rust](https://rustup.rs/) is installed).
 
 ```sh
 git clone --recursive https://github.com/Yodie98/unfr0zen-theme-studio.git
