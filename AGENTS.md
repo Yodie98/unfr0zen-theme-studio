@@ -26,6 +26,13 @@ This repository lets you design, live-preview, visually verify, and SSH-deploy c
    ```sh
    ./deploy.sh <id> root@<thermostat-ip>
    ```
+5. **Submit to the official community catalog (when the user wants to share it):**
+   Follow the [unfr0zen/themes — Contribute a theme](https://github.com/unfr0zen/themes#contribute-a-theme) guide and [`metadata.schema.json`](https://github.com/unfr0zen/themes/blob/main/metadata.schema.json):
+   - Fork `https://github.com/unfr0zen/themes` and copy the finished folder to `themes/<id>/` (unique lowercase ID).
+   - Keep the theme self-contained (only its own files and the shared `common:` modules — no cross-theme imports).
+   - Include a `LICENSE` file plus the license of every bundled font/image (e.g. `OFL-*.txt`), and set `license` in `metadata.json` to an SPDX expression covering all of them (e.g. `MIT AND OFL-1.1`).
+   - Add `metadata.json` (`schema: 1`, `id`, `name`, `version: "0.1.0"`, `api: 1`, `author`, `license`, `description`, and optional 12-language `translations` — see `themes/solstice/metadata.json` as a working example).
+   - Validate in the fork before opening a PR: `python3 scripts/catalog.py validate`, `python3 scripts/catalog.py versions`, and `python3 scripts/catalog.py previews --renderer /path/to/unfr0zen`.
 
 ---
 

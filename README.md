@@ -83,4 +83,14 @@ Copies the theme atomically to `/media/scratch/.unfr0zen/themes/<id>` and trigge
 ## Included Themes
 
 - **`themes/starter/`** — Minimal ~150-line template covering every stock thermostat mode, ring turn, humidity, clock, and layer caching.
-- **`themes/solstice/`** — Dark obsidian climate dial with subtle mode-tinted atmosphere, smooth heating and cooling animations, turn-revealed tick scale, Eco `MIN`/`MAX` + Safety limits, bespoke vector weather glyphs, animated rain/snow/lightning, outdoor thermal range bar, and Leaf/PIN Lock indicators.
+- **`themes/solstice/`** — Dark obsidian climate dial with subtle mode-tinted atmosphere, smooth heating and cooling animations, turn-revealed tick scale, Eco `MIN`/`MAX` + Safety limits, bespoke vector weather glyphs, animated rain/snow/lightning, outdoor thermal range bar, and Leaf/PIN Lock indicators (also published in [unfr0zen/themes](https://github.com/unfr0zen/themes)).
+
+---
+
+## Submit Your Theme to the Official Catalog
+
+Once your theme passes `--check` and looks great on your thermostat, you can share it so anyone running `unfr0zen` can install it straight from Home Assistant:
+
+1. Follow the **[Contribute a theme](https://github.com/unfr0zen/themes#contribute-a-theme)** guide in [`unfr0zen/themes`](https://github.com/unfr0zen/themes).
+2. Add a `LICENSE` (plus font/asset licenses) and a [`metadata.json`](https://github.com/unfr0zen/themes/blob/main/metadata.schema.json) (see `themes/solstice/metadata.json` for a complete example).
+3. Open a pull request — CircleCI validates and renders your theme across every state, and merged themes are automatically signed and published to the marketplace.
