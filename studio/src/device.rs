@@ -13,6 +13,54 @@ use crate::deploy::{self, SshConfig};
 const PROFILE_FILE: &str = "device-profile.json";
 const DEVICES_FILE: &str = "devices.json";
 const SNAPSHOT_FILE: &str = "device-snapshot.json";
+const SAVED_HASHES_FILE: &str = "saved-hashes.json";
+
+pub fn load_saved_hashes(cache_root: &Path) -> HashMap<String, String> {
+    std::fs::read(cache_root.join(SAVED_HASHES_FILE))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_saved_hashes(cache_root: &Path, map: &HashMap<String, String>) {
+    let _ = std::fs::create_dir_all(cache_root);
+    if let Ok(bytes) = serde_json::to_vec_pretty(map) {
+        let _ = std::fs::write(cache_root.join(SAVED_HASHES_FILE), bytes);
+    }
+}
+
+fn copy_theme_code_files(src: &Path, dst: &Path) -> Result<(), String> {
+    let mut files = Vec::new();
+    collect_fingerprint_files(src, src, 1, &mut files);
+    for rel in files {
+        let clean = rel.trim_start_matches("./");
+        let from = src.join(clean);
+        let to = dst.join(clean);
+        if let Some(parent) = to.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        std::fs::copy(&from, &to).map_err(|e| format!("Copy {} failed: {e}", from.display()))?;
+    }
+    Ok(())
+}
+
+/// Saves a lightweight checkpoint of a Remix's `.lua` + `metadata.json` files in Studio's OS cache.
+pub fn save_theme_checkpoint(cache_root: &Path, id: &str, theme_dir: &Path) {
+    let cp = cache_root.join("checkpoints").join(id);
+    let _ = std::fs::remove_dir_all(&cp);
+    if std::fs::create_dir_all(&cp).is_ok() {
+        let _ = copy_theme_code_files(theme_dir, &cp);
+    }
+}
+
+/// Restores a Remix's `.lua` + `metadata.json` files from its last saved checkpoint.
+pub fn revert_theme_checkpoint(cache_root: &Path, id: &str, theme_dir: &Path) -> Result<(), String> {
+    let cp = cache_root.join("checkpoints").join(id);
+    if !cp.join("theme.lua").is_file() {
+        return Err(format!("No saved checkpoint found for '{id}'"));
+    }
+    copy_theme_code_files(&cp, theme_dir)
+}
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct SavedDevice {
@@ -729,8 +777,14 @@ pub fn compute_local_theme_fingerprint(dir: &Path) -> InstalledThemeInfo {
     InstalledThemeInfo { version, hash }
 }
 
-/// Bumps `version` in `metadata.json` (`"patch"` or `"minor"`), creating minimal metadata if absent.
-pub fn bump_local_theme_version(dir: &Path, id: &str, kind: &str) -> Result<String, String> {
+/// Sets `version` in `metadata.json` to an explicit semver string (e.g. `"0.1.0"`),
+/// creating minimal metadata if absent.
+pub fn set_local_theme_version(dir: &Path, id: &str, raw_version: &str) -> Result<String, String> {
+    let cleaned = raw_version.trim().trim_start_matches('v').trim_start_matches('V');
+    let parts: Vec<&str> = cleaned.split('.').collect();
+    if parts.len() != 3 || parts.iter().any(|p| p.is_empty() || !p.chars().all(|c| c.is_ascii_digit())) {
+        return Err("Version must be in X.Y.Z format (e.g. 0.1.0)".into());
+    }
     let meta_path = dir.join("metadata.json");
     let mut root: Value = if let Ok(raw) = std::fs::read_to_string(&meta_path) {
         serde_json::from_str(&raw).map_err(|e| format!("Invalid metadata.json: {e}"))?
@@ -751,7 +805,7 @@ pub fn bump_local_theme_version(dir: &Path, id: &str, kind: &str) -> Result<Stri
             "schema": 1,
             "id": id,
             "name": if title.is_empty() { id.to_string() } else { title },
-            "version": "0.1.0",
+            "version": cleaned,
             "api": 1,
             "author": "Local",
             "license": "MIT",
@@ -759,26 +813,11 @@ pub fn bump_local_theme_version(dir: &Path, id: &str, kind: &str) -> Result<Stri
         })
     };
 
-    let current = root
-        .get("version")
-        .and_then(Value::as_str)
-        .unwrap_or("0.1.0")
-        .trim()
-        .trim_start_matches('v');
-    let mut parts = current.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
-    let major = parts.next().unwrap_or(0);
-    let minor = parts.next().unwrap_or(1);
-    let patch = parts.next().unwrap_or(0);
-    let next = match kind {
-        "minor" => format!("{major}.{}.0", minor + 1),
-        _ => format!("{major}.{minor}.{}", patch + 1),
-    };
-
     if let Some(obj) = root.as_object_mut() {
-        obj.insert("version".to_string(), Value::String(next.clone()));
+        obj.insert("version".to_string(), Value::String(cleaned.to_string()));
     }
     let pretty = serde_json::to_string_pretty(&root).map_err(|e| e.to_string())?;
     std::fs::write(&meta_path, format!("{pretty}\n"))
         .map_err(|e| format!("Failed to write {}: {e}", meta_path.display()))?;
-    Ok(next)
+    Ok(cleaned.to_string())
 }

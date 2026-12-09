@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowUpCircle, FolderOpen, Plus, RefreshCw, Rocket, Upload, Wifi } from "lucide-react";
+import { ArrowUpCircle, Check, ExternalLink, FolderOpen, Plus, RefreshCw, Rocket, Upload, Wifi } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,6 +25,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { CatalogPage } from "@/components/CatalogPage";
 import { DevicePage } from "@/components/DevicePage";
 import { StudioPage } from "@/components/StudioPage";
@@ -67,8 +68,16 @@ export default function App() {
   const [deployDevices, setDeployDevices] = useState<SavedDevice[]>([]);
   const [deployDeviceId, setDeployDeviceId] = useState<string>("");
   const [deployProbe, setDeployProbe] = useState<"idle" | "checking" | "online" | "offline">("idle");
+  const [deployActivate, setDeployActivate] = useState(true);
   const [deployRunning, setDeployRunning] = useState(false);
   const [deployErr, setDeployErr] = useState<string | null>(null);
+
+  // Catalog Update All modal state
+  const [updateAllItems, setUpdateAllItems] = useState<CatalogItem[] | null>(null);
+  const [updateAllProgress, setUpdateAllProgress] = useState<Record<string, "pending" | "updating" | "done" | string>>(
+    {}
+  );
+  const [updateAllRunning, setUpdateAllRunning] = useState(false);
 
   // Shared SSH + Device state
   const [sshHost, setSshHost] = useState("");
@@ -157,10 +166,15 @@ export default function App() {
       }
     });
 
-    const unReload = listen<{ reload_count: number; error: string | null }>("studio:reloaded", (ev) => {
-      setReloadCount(ev.payload.reload_count);
-      setRenderError(ev.payload.error);
-    });
+    const unReload = listen<{ reload_count: number; error: string | null; themes?: ThemeItem[] }>(
+      "studio:reloaded",
+      (ev) => {
+        setReloadCount(ev.payload.reload_count);
+        setRenderError(ev.payload.error);
+        if (ev.payload.themes) setThemes(ev.payload.themes);
+        refreshRemixes();
+      }
+    );
 
     const unDev = listen<DeviceEvent>("device:status", (ev) => {
       setDeviceConn(ev.payload.state);
@@ -277,7 +291,10 @@ export default function App() {
   };
 
   const openCatalogDeployModal = async (item: CatalogItem) => {
+    const st = getThemeUpdateStatus(item.id, item.local_hash, item.version, deviceSnap);
+    const isUpdate = st.kind === "version" || st.kind === "modified";
     setDeployTarget(item);
+    setDeployActivate(!isUpdate);
     setDeployErr(null);
     setDeployRunning(false);
     const list = await invoke<SavedDevice[]>("list_devices_cmd");
@@ -302,17 +319,74 @@ export default function App() {
         host: dev.host,
         port: dev.port || 22,
         password: sshPassword,
+        activate: deployActivate,
       });
       setDeviceSnap(snap);
       setDeviceConn("connected");
       setDeployTarget(null);
-      showToast(`Deployed '${deployTarget.name}' to ${dev.name}`);
+      showToast(
+        deployActivate
+          ? `Deployed & activated '${deployTarget.name}' on ${dev.name}`
+          : `Updated '${deployTarget.name}' on ${dev.name}`
+      );
       refreshCatalog();
     } catch (e) {
       setDeployErr(String(e));
       setDeployProbe("offline");
     } finally {
       setDeployRunning(false);
+    }
+  };
+
+  const openUpdateAllModal = async (itemsToUpdate: CatalogItem[]) => {
+    setUpdateAllItems(itemsToUpdate);
+    setUpdateAllProgress(Object.fromEntries(itemsToUpdate.map((i) => [i.id, "pending"])));
+    setUpdateAllRunning(false);
+    setDeployErr(null);
+    const list = await invoke<SavedDevice[]>("list_devices_cmd");
+    setDeployDevices(list);
+    const preferred = list.find((d) => d.host === sshHost) ?? list[0];
+    setDeployDeviceId(preferred?.id ?? "");
+    if (preferred) {
+      probeThermostat(preferred);
+    } else {
+      setDeployProbe("offline");
+    }
+  };
+
+  const handleConfirmUpdateAll = async () => {
+    const dev = deployDevices.find((d) => d.id === deployDeviceId);
+    if (!updateAllItems || !dev || deployProbe !== "online") return;
+    setUpdateAllRunning(true);
+    setDeployErr(null);
+    let latestSnap: DeviceSnapshot | null = null;
+    let updatedCount = 0;
+    for (const item of updateAllItems) {
+      setUpdateAllProgress((p) => ({ ...p, [item.id]: "updating" }));
+      try {
+        latestSnap = await invoke<DeviceSnapshot>("device_update_theme_cmd", {
+          id: item.id,
+          host: dev.host,
+          port: dev.port || 22,
+          password: sshPassword,
+          activate: false,
+        });
+        setUpdateAllProgress((p) => ({ ...p, [item.id]: "done" }));
+        updatedCount += 1;
+      } catch (e) {
+        setUpdateAllProgress((p) => ({ ...p, [item.id]: String(e) }));
+        setDeployErr(`Failed updating '${item.name}': ${e}`);
+      }
+    }
+    if (latestSnap) {
+      setDeviceSnap(latestSnap);
+      setDeviceConn("connected");
+    }
+    setUpdateAllRunning(false);
+    refreshCatalog();
+    if (updatedCount === updateAllItems.length) {
+      setUpdateAllItems(null);
+      showToast(`Updated ${updatedCount} theme${updatedCount === 1 ? "" : "s"} on ${dev.name}`);
     }
   };
 
@@ -519,6 +593,7 @@ export default function App() {
             showToast(`Copied AI prompt for '${id}'`);
           }}
           onDeploy={openCatalogDeployModal}
+          onUpdateAll={openUpdateAllModal}
           onUncache={handleCatalogUncache}
           onDeleteRemix={(id) => {
             const found = themes.find((t) => t.id === id);
@@ -684,6 +759,11 @@ export default function App() {
                 </Button>
               </div>
 
+              <label className="flex items-center justify-between rounded-md border border-border bg-secondary/20 px-3 py-2 text-xs cursor-pointer">
+                <span className="text-muted-foreground">Activate on thermostat after upload</span>
+                <Switch checked={deployActivate} onCheckedChange={setDeployActivate} disabled={deployRunning} />
+              </label>
+
               {deployErr && <p className="text-xs text-red-400">{deployErr}</p>}
             </div>
           )}
@@ -704,15 +784,169 @@ export default function App() {
                 return isUpdate ? (
                   <>
                     <ArrowUpCircle className="size-3.5 mr-1.5" />
-                    {deployRunning ? "Updating…" : "Update & Activate"}
+                    {deployRunning
+                      ? "Updating…"
+                      : deployActivate
+                      ? "Update & Activate"
+                      : "Update"}
                   </>
                 ) : (
                   <>
                     <Rocket className="size-3.5 mr-1.5" />
-                    {deployRunning ? "Deploying…" : "Deploy & Activate"}
+                    {deployRunning
+                      ? "Deploying…"
+                      : deployActivate
+                      ? "Deploy & Activate"
+                      : "Deploy"}
                   </>
                 );
               })()}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Update All Themes Dialog */}
+      <Dialog
+        open={Boolean(updateAllItems)}
+        onOpenChange={(open) => !open && !updateAllRunning && setUpdateAllItems(null)}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Update All Themes ({updateAllItems?.length ?? 0})</DialogTitle>
+            <DialogDescription>
+              Updates each theme in place on your thermostat without changing your active dial.
+            </DialogDescription>
+          </DialogHeader>
+
+          {deployDevices.length === 0 ? (
+            <div className="py-3 space-y-3">
+              <p className="text-xs text-muted-foreground">
+                No thermostats saved yet. Add one on the Device tab first.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3 py-1">
+              <div className="flex items-center gap-2">
+                <Select
+                  value={deployDeviceId}
+                  disabled={updateAllRunning}
+                  onValueChange={(id) => {
+                    setDeployDeviceId(id);
+                    probeThermostat(deployDevices.find((d) => d.id === id));
+                  }}
+                >
+                  <SelectTrigger className="h-8 text-xs flex-1">
+                    <SelectValue placeholder="Select thermostat" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {deployDevices.map((d) => (
+                      <SelectItem key={d.id} value={d.id}>
+                        {d.name} ({d.host})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 px-2.5 text-xs shrink-0"
+                  disabled={deployProbe === "checking" || updateAllRunning}
+                  onClick={() => probeThermostat(deployDevices.find((d) => d.id === deployDeviceId))}
+                >
+                  <Wifi className="size-3 mr-1" />
+                  {deployProbe === "checking"
+                    ? "Checking…"
+                    : deployProbe === "online"
+                    ? "Online"
+                    : "Recheck"}
+                </Button>
+              </div>
+
+              <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+                {(updateAllItems ?? []).map((item) => {
+                  const st = getThemeUpdateStatus(item.id, item.local_hash, item.version, deviceSnap);
+                  const prog = updateAllProgress[item.id] ?? "pending";
+                  const isRemix = item.origin === "Remix";
+                  const notesUrl = item.source_url
+                    ? item.source_url.replace("/tree/", "/commits/")
+                    : "";
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 rounded-md border border-border bg-secondary/30 px-3 py-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="size-8 rounded-full overflow-hidden border border-border bg-background shrink-0">
+                          {item.preview && (
+                            <img src={item.preview} alt={item.name} className="size-full object-cover" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-medium truncate">{item.name}</span>
+                            <span className="text-[11px] text-primary font-mono shrink-0">
+                              {st.kind === "version"
+                                ? `v${st.from} → v${st.to}`
+                                : "Local changes"}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 mt-0.5 text-[11px] text-muted-foreground">
+                            {isRemix ? (
+                              <button
+                                type="button"
+                                className="text-primary hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                                onClick={() => invoke("open_theme_folder", { id: item.id })}
+                              >
+                                Local folder
+                                <FolderOpen className="size-2.5 ml-0.5" />
+                              </button>
+                            ) : (
+                              notesUrl && (
+                                <button
+                                  type="button"
+                                  className="text-primary hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                                  onClick={() => invoke("open_external_url", { url: notesUrl })}
+                                >
+                                  Update notes
+                                  <ExternalLink className="size-2.5 ml-0.5" />
+                                </button>
+                              )
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 text-[11px]">
+                        {prog === "updating" && <RefreshCw className="size-3.5 animate-spin text-primary" />}
+                        {prog === "done" && <Check className="size-3.5 text-emerald-400" />}
+                        {prog === "pending" && <span className="text-muted-foreground">Queued</span>}
+                        {prog !== "pending" && prog !== "updating" && prog !== "done" && (
+                          <span className="text-red-400">Failed</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {deployProbe === "offline" && (
+                <p className="text-xs text-amber-400">Thermostat is sleeping or unreachable — wake the dial first.</p>
+              )}
+              {deployErr && <p className="text-xs text-red-400">{deployErr}</p>}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" disabled={updateAllRunning} onClick={() => setUpdateAllItems(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={deployDevices.length === 0 || deployProbe !== "online" || updateAllRunning}
+              onClick={handleConfirmUpdateAll}
+            >
+              <ArrowUpCircle className="size-3.5 mr-1.5" />
+              {updateAllRunning ? "Updating…" : `Update All (${updateAllItems?.length ?? 0})`}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -246,8 +246,18 @@ pub fn test_connection(cfg: &SshConfig) -> Result<String, String> {
     }
 }
 
-/// Streams a theme directory over SSH into `/media/scratch/.unfr0zen/themes/<id>` and triggers reload.
+/// Streams a theme directory over SSH into `/media/scratch/.unfr0zen/themes/<id>` and activates it.
 pub fn deploy_theme(cfg: &SshConfig, theme_dir: &Path, theme_id: &str) -> Result<String, String> {
+    deploy_theme_with_options(cfg, theme_dir, theme_id, true)
+}
+
+/// Streams a theme directory over SSH; if `activate` is false, only reloads if already active.
+pub fn deploy_theme_with_options(
+    cfg: &SshConfig,
+    theme_dir: &Path,
+    theme_id: &str,
+    activate: bool,
+) -> Result<String, String> {
     validate_theme_id(theme_id)?;
     if !theme_dir.join("theme.lua").is_file() {
         return Err(format!("theme.lua not found in {}", theme_dir.display()));
@@ -256,10 +266,17 @@ pub fn deploy_theme(cfg: &SshConfig, theme_dir: &Path, theme_id: &str) -> Result
     let askpass = AskPassGuard::create(&cfg.password)?;
     let remote_dir = format!("/media/scratch/.unfr0zen/themes/{theme_id}");
     let tmp_dir = format!("/media/scratch/.unfr0zen/themes/.{theme_id}.new");
+    let activate_cmd = if activate {
+        format!("if [ -d /var/run/unfr0zen ]; then printf '%s\\n' '{theme_id}' > /var/run/unfr0zen/theme.request; fi")
+    } else {
+        format!(
+            "if [ -d /var/run/unfr0zen ]; then cur=$(cat /var/run/unfr0zen/theme.status 2>/dev/null || true); \
+             if [ \"$cur\" = '{theme_id}' ]; then printf '%s\\n' '{theme_id}' > /var/run/unfr0zen/theme.request; fi; fi"
+        )
+    };
     let remote = format!(
         "set -e; mkdir -p /media/scratch/.unfr0zen/themes; rm -rf '{tmp_dir}'; mkdir -p '{tmp_dir}'; \
-         tar -C '{tmp_dir}' -xf -; rm -rf '{remote_dir}'; mv '{tmp_dir}' '{remote_dir}'; sync; \
-         if [ -d /var/run/unfr0zen ]; then printf '%s\\n' '{theme_id}' > /var/run/unfr0zen/theme.request; fi"
+         tar -C '{tmp_dir}' -xf -; rm -rf '{remote_dir}'; mv '{tmp_dir}' '{remote_dir}'; sync; {activate_cmd}"
     );
 
     let mut tar = Command::new("tar");

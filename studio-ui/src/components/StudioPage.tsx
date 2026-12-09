@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   ArrowUpCircle,
+  Check,
   CheckCircle2,
   ChevronDown,
   Copy,
@@ -13,13 +14,33 @@ import {
   Minus,
   Plus,
   Rocket,
+  RotateCcw,
+  Save,
   Sparkles,
   Trash2,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -182,17 +203,62 @@ export function StudioPage({
 
   const activeItem = themes.find((t) => t.id === selected);
   const isRemix = activeItem?.origin === "Remix";
+  const isDirty = Boolean(activeItem?.dirty);
   const canDelete = Boolean(activeItem?.in_workspace && themes.length > 1);
   const updateStatus = getThemeUpdateStatus(selected, activeItem?.hash, activeItem?.version, deviceSnapshot);
   const needsUpdate = updateStatus.kind === "version" || updateStatus.kind === "modified";
+  const isDeployed = updateStatus.kind === "uptodate";
 
-  const handleBumpVersion = async (kind: "patch" | "minor") => {
+  const currentVersion = activeItem?.version ?? "0.1.0";
+  const parseSemver = (v: string) => {
+    const parts = v.trim().replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    return [parts[0] ?? 0, parts[1] ?? 1, parts[2] ?? 0] as const;
+  };
+  const nextPatch = (v: string) => {
+    const [maj, min, pat] = parseSemver(v);
+    return `${maj}.${min}.${pat + 1}`;
+  };
+  const nextMinor = (v: string) => {
+    const [maj, min] = parseSemver(v);
+    return `${maj}.${min + 1}.0`;
+  };
+  const nextMajor = (v: string) => {
+    const [maj] = parseSemver(v);
+    return `${maj + 1}.0.0`;
+  };
+
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [revertDialogOpen, setRevertDialogOpen] = useState(false);
+  const [versionInput, setVersionInput] = useState(() => nextPatch(currentVersion));
+  const [versionErr, setVersionErr] = useState<string | null>(null);
+
+  const openSaveDialog = () => {
+    setVersionInput(nextPatch(currentVersion));
+    setVersionErr(null);
+    setSaveDialogOpen(true);
+  };
+
+  const handleSaveVersion = async () => {
+    setVersionErr(null);
     try {
-      const st = await invoke<InitState>("bump_theme_version_cmd", { id: selected, kind });
+      const st = await invoke<InitState>("set_theme_version_cmd", { id: selected, version: versionInput });
       onInitState(st);
       const updated = st.themes.find((t) => t.id === selected);
-      onToast(`Bumped '${selected}' to v${updated?.version ?? "0.1.1"}`);
+      setSaveDialogOpen(false);
+      onToast(`Saved '${selected}' as v${updated?.version ?? versionInput}`);
     } catch (e) {
+      setVersionErr(String(e));
+    }
+  };
+
+  const handleRevertTheme = async () => {
+    try {
+      const st = await invoke<InitState>("revert_theme_cmd", { id: selected });
+      onInitState(st);
+      setRevertDialogOpen(false);
+      onToast(`Reverted '${selected}' to v${currentVersion}`);
+    } catch (e) {
+      setRevertDialogOpen(false);
       onToast(String(e));
     }
   };
@@ -408,12 +474,22 @@ export function StudioPage({
                   >
                     <div className="flex items-center justify-between gap-2 w-full min-w-0">
                       <span className="truncate">{t.id}</span>
-                      <Badge
-                        variant="outline"
-                        className={`shrink-0 text-[10px] px-1.5 py-0 ${originBadgeClass(t.origin)}`}
-                      >
-                        {t.origin}
-                      </Badge>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {t.dirty && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] px-1.5 py-0 bg-amber-950/70 text-amber-300 border-amber-800/70"
+                          >
+                            Unsaved
+                          </Badge>
+                        )}
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] px-1.5 py-0 ${originBadgeClass(t.origin)}`}
+                        >
+                          {t.origin}
+                        </Badge>
+                      </div>
                     </div>
                   </SelectItem>
                 ))}
@@ -448,6 +524,41 @@ export function StudioPage({
                   </TooltipTrigger>
                   <TooltipContent>Copy AI prompt to edit this theme</TooltipContent>
                 </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex">
+                      <Button
+                        size="icon"
+                        variant={isDirty ? "default" : "outline"}
+                        className="size-8 shrink-0"
+                        disabled={!isDirty}
+                        onClick={openSaveDialog}
+                      >
+                        <Save className="size-3.5" />
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {isDirty
+                      ? `Unsaved changes — save new version (current v${currentVersion})`
+                      : `No unsaved changes (v${currentVersion})`}
+                  </TooltipContent>
+                </Tooltip>
+                {isDirty && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="size-8 shrink-0 text-amber-300 border-amber-800/70 hover:bg-amber-950/50 hover:text-amber-200"
+                        onClick={() => setRevertDialogOpen(true)}
+                      >
+                        <RotateCcw className="size-3.5" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Revert unsaved changes to v{currentVersion}</TooltipContent>
+                  </Tooltip>
+                )}
                 {canDelete && activeItem && (
                   <Button
                     size="icon"
@@ -705,9 +816,8 @@ export function StudioPage({
               </Card>
 
               <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-xs font-semibold">Outdoor Weather</CardTitle>
-                  <Switch checked={sim.show_outdoor} onCheckedChange={(v) => patchSim({ show_outdoor: v })} />
+                <CardHeader>
+                  <CardTitle className="text-xs font-semibold">Weather</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2.5">
                   <Select
@@ -843,39 +953,39 @@ export function StudioPage({
                       ],
                     ] as const
                   ).map(([key, label, desc]) => (
-                    <Tooltip key={key}>
-                      <TooltipTrigger asChild>
-                        <label className="flex items-center justify-between gap-2 cursor-pointer">
-                          <span className="text-muted-foreground underline decoration-dotted decoration-border underline-offset-4">
+                    <div key={key} className="flex items-center justify-between gap-2">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="text-muted-foreground underline decoration-dotted decoration-border underline-offset-4 cursor-help">
                             {label}
                           </span>
-                          <Switch
-                            checked={Boolean(sim[key])}
-                            onCheckedChange={(v) => patchSim({ [key]: v } as Partial<SimState>, key === "leaf_on")}
-                          />
-                        </label>
-                      </TooltipTrigger>
-                      <TooltipContent side="left" className="max-w-[230px] leading-snug">
-                        {desc}
-                      </TooltipContent>
-                    </Tooltip>
+                        </TooltipTrigger>
+                        <TooltipContent side="left" className="max-w-[230px] leading-snug">
+                          {desc}
+                        </TooltipContent>
+                      </Tooltip>
+                      <Switch
+                        checked={Boolean(sim[key])}
+                        onCheckedChange={(v) => patchSim({ [key]: v } as Partial<SimState>, key === "leaf_on")}
+                      />
+                    </div>
                   ))}
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <label className="flex items-center justify-between gap-2 cursor-pointer">
-                        <span className="text-muted-foreground underline decoration-dotted decoration-border underline-offset-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className="text-muted-foreground underline decoration-dotted decoration-border underline-offset-4 cursor-help">
                           Missing weather
                         </span>
-                        <Switch
-                          checked={!sim.show_outdoor}
-                          onCheckedChange={(v) => patchSim({ show_outdoor: !v })}
-                        />
-                      </label>
-                    </TooltipTrigger>
-                    <TooltipContent side="left" className="max-w-[230px] leading-snug">
-                      Simulates unavailable outdoor weather/forecast data to verify graceful theme fallback.
-                    </TooltipContent>
-                  </Tooltip>
+                      </TooltipTrigger>
+                      <TooltipContent side="left" className="max-w-[230px] leading-snug">
+                        Simulates unavailable outdoor weather/forecast data to verify graceful theme fallback.
+                      </TooltipContent>
+                    </Tooltip>
+                    <Switch
+                      checked={!sim.show_outdoor}
+                      onCheckedChange={(v) => patchSim({ show_outdoor: !v })}
+                    />
+                  </div>
                 </CardContent>
               </Card>
 
@@ -991,7 +1101,10 @@ export function StudioPage({
                     />
                     <Button
                       size="sm"
-                      className="h-8 text-xs"
+                      variant={needsUpdate ? "default" : isDeployed ? "outline" : "default"}
+                      className={`h-8 text-xs ${
+                        isDeployed ? "border-emerald-800/70 text-emerald-400 hover:text-emerald-300" : ""
+                      }`}
                       disabled={!sshHost.trim() || deploying}
                       onClick={handleDeploy}
                     >
@@ -999,6 +1112,11 @@ export function StudioPage({
                         <>
                           <ArrowUpCircle className="size-3.5 mr-1" />
                           {deploying ? "Updating…" : "Update"}
+                        </>
+                      ) : isDeployed ? (
+                        <>
+                          <Check className="size-3.5 mr-1" />
+                          {deploying ? "Deploying…" : "Deployed"}
                         </>
                       ) : (
                         <>
@@ -1093,34 +1211,6 @@ export function StudioPage({
                     </p>
                   )}
                   {checkError && <p className="text-xs text-red-400">FAIL: {checkError}</p>}
-                  {isRemix && (
-                    <div className="pt-2 mt-1 border-t border-border flex items-center justify-between gap-2">
-                      <span className="text-xs text-muted-foreground">
-                        Version{" "}
-                        <span className="font-mono text-foreground">
-                          v{activeItem?.version ?? "0.1.0"}
-                        </span>
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-[11px]"
-                          onClick={() => handleBumpVersion("patch")}
-                        >
-                          + Patch
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-[11px]"
-                          onClick={() => handleBumpVersion("minor")}
-                        >
-                          + Minor
-                        </Button>
-                      </div>
-                    </div>
-                  )}
                 </CardContent>
               </Card>
 
@@ -1145,6 +1235,97 @@ export function StudioPage({
           </ScrollArea>
         </Tabs>
       </aside>
+
+      {/* Save Remix Version Dialog */}
+      <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Save Version — {selected}</DialogTitle>
+            <DialogDescription>
+              Current version is <span className="font-mono text-foreground">v{currentVersion}</span>. Choose a bump or
+              enter any version manually.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="flex-1 h-7 text-xs"
+                onClick={() => setVersionInput(nextPatch(currentVersion))}
+              >
+                Patch ({nextPatch(currentVersion)})
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="flex-1 h-7 text-xs"
+                onClick={() => setVersionInput(nextMinor(currentVersion))}
+              >
+                Minor ({nextMinor(currentVersion)})
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="flex-1 h-7 text-xs"
+                onClick={() => setVersionInput(nextMajor(currentVersion))}
+              >
+                Major ({nextMajor(currentVersion)})
+              </Button>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="save-version-input" className="text-xs">
+                Version (X.Y.Z)
+              </Label>
+              <Input
+                id="save-version-input"
+                value={versionInput}
+                onChange={(e) => setVersionInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && versionInput.trim()) handleSaveVersion();
+                }}
+                className="h-9 text-xs font-mono"
+                placeholder={nextPatch(currentVersion)}
+              />
+            </div>
+            {versionErr && <p className="text-xs text-red-400">{versionErr}</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button disabled={!versionInput.trim()} onClick={handleSaveVersion}>
+              <Save className="size-3.5 mr-1.5" />
+              Save v{versionInput.trim().replace(/^v/i, "") || currentVersion}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Revert Unsaved Changes Confirmation */}
+      <AlertDialog open={revertDialogOpen} onOpenChange={setRevertDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Revert &apos;{selected}&apos; to v{currentVersion}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This discards all unsaved edits to this theme&apos;s Lua files and restores your last saved checkpoint
+              (v{currentVersion}).
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-amber-600 text-white hover:bg-amber-500"
+              onClick={handleRevertTheme}
+            >
+              Revert to v{currentVersion}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

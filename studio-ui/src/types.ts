@@ -23,6 +23,7 @@ export interface ThemeItem {
   in_cache: boolean;
   version: string | null;
   hash: string;
+  dirty?: boolean;
 }
 
 export interface CatalogItem {
@@ -41,6 +42,7 @@ export interface CatalogItem {
   in_workspace: boolean;
   local_version: string | null;
   local_hash: string | null;
+  dirty?: boolean;
 }
 
 export interface SimState {

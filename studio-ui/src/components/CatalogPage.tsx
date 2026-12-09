@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ArrowUpCircle, ExternalLink, Eye, Rocket, Search, Sparkles, Trash2 } from "lucide-react";
+import { ArrowUpCircle, Check, ExternalLink, Eye, Rocket, Search, Sparkles, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,6 +22,7 @@ interface Props {
   onRemix: (item: CatalogItem) => void;
   onCopyPrompt: (id: string) => void;
   onDeploy: (item: CatalogItem) => void;
+  onUpdateAll: (updatable: CatalogItem[]) => void;
   onUncache: (id: string) => void;
   onDeleteRemix: (id: string) => void;
 }
@@ -38,6 +39,7 @@ export function CatalogPage({
   onRemix,
   onCopyPrompt,
   onDeploy,
+  onUpdateAll,
   onUncache,
   onDeleteRemix,
 }: Props) {
@@ -49,6 +51,10 @@ export function CatalogPage({
   const communityCount = items.filter((t) => t.origin === "Community").length;
   const downloadedCount = items.filter((t) => t.is_available).length;
   const remixCount = remixes.length;
+  const updatableItems = allItems.filter((item) => {
+    const st = getThemeUpdateStatus(item.id, item.local_hash, item.version, deviceSnapshot);
+    return st.kind === "version" || st.kind === "modified";
+  });
 
   const q = search.trim().toLowerCase();
   const filtered = allItems.filter((item) => {
@@ -101,8 +107,21 @@ export function CatalogPage({
           </TabsList>
         </Tabs>
 
-        {loading && <span className="text-xs text-muted-foreground">Syncing catalog…</span>}
-        {downloadingId && <span className="text-xs text-primary">Downloading &apos;{downloadingId}&apos;…</span>}
+        <div className="flex items-center gap-2">
+          {loading && <span className="text-xs text-muted-foreground">Syncing catalog…</span>}
+          {downloadingId && <span className="text-xs text-primary">Downloading &apos;{downloadingId}&apos;…</span>}
+          {updatableItems.length > 0 && (
+            <Button
+              size="sm"
+              className="h-8 px-3 text-xs"
+              disabled={downloadingId !== null}
+              onClick={() => onUpdateAll(updatableItems)}
+            >
+              <ArrowUpCircle className="size-3.5 mr-1.5" />
+              Update All ({updatableItems.length})
+            </Button>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -132,6 +151,7 @@ export function CatalogPage({
                 deviceSnapshot
               );
               const needsUpdate = updateStatus.kind === "version" || updateStatus.kind === "modified";
+              const isDeployed = updateStatus.kind === "uptodate";
               return (
                 <Card
                   key={`${item.origin}:${item.id}`}
@@ -166,7 +186,17 @@ export function CatalogPage({
                             {item.origin}
                           </Badge>
                           {isRemix ? (
-                            <span className="text-[11px] text-muted-foreground">Local only</span>
+                            <>
+                              <span className="text-[11px] text-muted-foreground">Local only</span>
+                              {item.dirty && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] px-1.5 py-0 bg-amber-950/70 text-amber-300 border-amber-800/70"
+                                >
+                                  Unsaved
+                                </Badge>
+                              )}
+                            </>
                           ) : (
                             item.is_available && (
                               <span className="text-[11px] text-emerald-400 font-medium">● Downloaded</span>
@@ -234,7 +264,9 @@ export function CatalogPage({
                         <Button
                           size="sm"
                           variant={needsUpdate ? "default" : "outline"}
-                          className="h-7 px-2.5 text-xs"
+                          className={`h-7 px-2.5 text-xs ${
+                            isDeployed ? "border-emerald-800/70 text-emerald-400 hover:text-emerald-300" : ""
+                          }`}
                           disabled={isBusy}
                           onClick={() => onDeploy(item)}
                         >
@@ -242,6 +274,11 @@ export function CatalogPage({
                             <>
                               <ArrowUpCircle className="size-3 mr-1" />
                               Update
+                            </>
+                          ) : isDeployed ? (
+                            <>
+                              <Check className="size-3 mr-1" />
+                              Deployed
                             </>
                           ) : (
                             <>

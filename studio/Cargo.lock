@@ -4323,7 +4323,7 @@ dependencies = [
 
 [[package]]
 name = "unfr0zen-theme-studio"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "chrono",
  "flate2",
