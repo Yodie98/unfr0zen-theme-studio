@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 use crate::deploy::{self, SshConfig};
 
@@ -57,6 +58,12 @@ pub struct Telemetry {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct InstalledThemeInfo {
+    pub version: Option<String>,
+    pub hash: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct DeviceSnapshot {
     pub fetched_epoch_ms: u64,
     pub host: String,
@@ -77,6 +84,8 @@ pub struct DeviceSnapshot {
     pub screen_timeout: String,
     pub supply_alive: String,
     pub installed_themes: Vec<String>,
+    #[serde(default)]
+    pub installed_theme_info: HashMap<String, InstalledThemeInfo>,
     pub telemetry: Telemetry,
     pub recent_logs: Vec<String>,
 }
@@ -177,6 +186,7 @@ printf '\n===SEC:BRIGHT===\n'; cat /var/run/unfr0zen/screen.brightness 2>/dev/nu
 printf '\n===SEC:TIMEOUT===\n'; cat /var/run/unfr0zen/screen.timeout 2>/dev/null || true
 printf '\n===SEC:SUPPLY===\n'; if [ -f /var/run/unfr0zen/supply-alive ]; then echo "Online"; else echo "Unknown"; fi
 printf '\n===SEC:THEMES===\n'; for d in /media/scratch/.unfr0zen/themes/*; do [ -f "$d/theme.lua" ] && basename "$d"; done 2>/dev/null || true
+printf '\n===SEC:THEME_META===\n'; for d in /media/scratch/.unfr0zen/themes/*; do [ -f "$d/theme.lua" ] || continue; id=$(basename "$d"); [ "$id" = "common" ] && continue; ver=""; if [ -f "$d/metadata.json" ]; then ver=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$d/metadata.json" | head -n 1); fi; h=$( (cd "$d" && find . -maxdepth 3 -type f \( -name '*.lua' -o -name 'metadata.json' \) | LC_ALL=C sort | while IFS= read -r f; do sha256sum "$f"; done) 2>/dev/null | sha256sum | cut -d' ' -f1 ); printf '%s\t%s\t%s\n' "$id" "$ver" "$h"; done 2>/dev/null || true
 printf '\n===SEC:SCRATCH===\n'; grep 'scratch:' /media/data/nestlocal.log 2>/dev/null | tail -n 1 || true
 printf '\n===SEC:NATIVE===\n'; cat /var/run/unfr0zen/theme.native.json 2>/dev/null || true
 printf '\n===SEC:LOGS===\n'; tail -n 60 /media/data/nestlocal.log 2>/dev/null | grep -viE 'pass|token|secret|key|auth' || true
@@ -202,6 +212,21 @@ printf '\n'
         .map(ToString::to_string)
         .collect();
     installed_themes.sort();
+
+    let mut installed_theme_info: HashMap<String, InstalledThemeInfo> = HashMap::new();
+    for line in sec("THEME_META").lines() {
+        let mut cols = line.split('\t');
+        let Some(id) = cols.next().map(str::trim).filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let ver = cols
+            .next()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string);
+        let hash = cols.next().map(str::trim).unwrap_or("").to_string();
+        installed_theme_info.insert(id.to_string(), InstalledThemeInfo { version: ver, hash });
+    }
 
     let scratch_verified = sec("SCRATCH")
         .split("scratch:")
@@ -240,6 +265,7 @@ printf '\n'
         screen_timeout: fallback(&sec("TIMEOUT"), "—"),
         supply_alive: fallback(&sec("SUPPLY"), "—"),
         installed_themes,
+        installed_theme_info,
         telemetry,
         recent_logs,
     })
@@ -640,4 +666,119 @@ pub fn format_support_report(snap: &DeviceSnapshot) -> String {
         snap.installed_themes.join(", "),
         tail_ordered.join("\n")
     )
+}
+
+fn collect_fingerprint_files(root: &Path, cur: &Path, depth: usize, out: &mut Vec<String>) {
+    if depth > 3 {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(cur) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_fingerprint_files(root, &path, depth + 1, out);
+        } else if path.is_file() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.ends_with(".lua") || name == "metadata.json" {
+                if let Ok(rel) = path.strip_prefix(root) {
+                    let unix = rel.to_string_lossy().replace('\\', "/");
+                    out.push(format!("./{unix}"));
+                }
+            }
+        }
+    }
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let mut s = String::with_capacity(64);
+    for b in digest {
+        use std::fmt::Write as _;
+        let _ = write!(&mut s, "{b:02x}");
+    }
+    s
+}
+
+/// Computes the exact same `version` + `sha256` fingerprint as the thermostat SSH probe.
+pub fn compute_local_theme_fingerprint(dir: &Path) -> InstalledThemeInfo {
+    let version = std::fs::read_to_string(dir.join("metadata.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.get("version").and_then(Value::as_str).map(ToString::to_string));
+
+    let mut files = Vec::new();
+    collect_fingerprint_files(dir, dir, 1, &mut files);
+    files.sort();
+
+    let mut outer = Sha256::new();
+    for rel in &files {
+        let path = dir.join(rel.trim_start_matches("./"));
+        if let Ok(bytes) = std::fs::read(&path) {
+            let line = format!("{}  {}\n", sha256_hex(&bytes), rel);
+            outer.update(line.as_bytes());
+        }
+    }
+    let digest = outer.finalize();
+    let mut hash = String::with_capacity(64);
+    for b in digest {
+        use std::fmt::Write as _;
+        let _ = write!(&mut hash, "{b:02x}");
+    }
+    InstalledThemeInfo { version, hash }
+}
+
+/// Bumps `version` in `metadata.json` (`"patch"` or `"minor"`), creating minimal metadata if absent.
+pub fn bump_local_theme_version(dir: &Path, id: &str, kind: &str) -> Result<String, String> {
+    let meta_path = dir.join("metadata.json");
+    let mut root: Value = if let Ok(raw) = std::fs::read_to_string(&meta_path) {
+        serde_json::from_str(&raw).map_err(|e| format!("Invalid metadata.json: {e}"))?
+    } else {
+        let title = id
+            .split(['-', '_'])
+            .filter(|s| !s.is_empty())
+            .map(|w| {
+                let mut chars = w.chars();
+                match chars.next() {
+                    Some(c) => format!("{}{}", c.to_uppercase(), chars.as_str()),
+                    None => String::new(),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        serde_json::json!({
+            "schema": 1,
+            "id": id,
+            "name": if title.is_empty() { id.to_string() } else { title },
+            "version": "0.1.0",
+            "api": 1,
+            "author": "Local",
+            "license": "MIT",
+            "description": "Local custom remix theme."
+        })
+    };
+
+    let current = root
+        .get("version")
+        .and_then(Value::as_str)
+        .unwrap_or("0.1.0")
+        .trim()
+        .trim_start_matches('v');
+    let mut parts = current.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
+    let major = parts.next().unwrap_or(0);
+    let minor = parts.next().unwrap_or(1);
+    let patch = parts.next().unwrap_or(0);
+    let next = match kind {
+        "minor" => format!("{major}.{}.0", minor + 1),
+        _ => format!("{major}.{minor}.{}", patch + 1),
+    };
+
+    if let Some(obj) = root.as_object_mut() {
+        obj.insert("version".to_string(), Value::String(next.clone()));
+    }
+    let pretty = serde_json::to_string_pretty(&root).map_err(|e| e.to_string())?;
+    std::fs::write(&meta_path, format!("{pretty}\n"))
+        .map_err(|e| format!("Failed to write {}: {e}", meta_path.display()))?;
+    Ok(next)
 }

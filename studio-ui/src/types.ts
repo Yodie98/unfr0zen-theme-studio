@@ -11,11 +11,18 @@ export interface LatestRelease {
   published_at: string;
 }
 
+export interface InstalledThemeInfo {
+  version: string | null;
+  hash: string;
+}
+
 export interface ThemeItem {
   id: string;
   origin: "Official" | "Community" | "Remix" | string;
   in_workspace: boolean;
   in_cache: boolean;
+  version: string | null;
+  hash: string;
 }
 
 export interface CatalogItem {
@@ -28,10 +35,12 @@ export interface CatalogItem {
   license: string;
   description: string;
   preview: string;
-  origin: "Official" | "Community" | string;
+  origin: "Official" | "Community" | "Remix" | string;
   is_available: boolean;
   in_cache: boolean;
   in_workspace: boolean;
+  local_version: string | null;
+  local_hash: string | null;
 }
 
 export interface SimState {
@@ -110,6 +119,7 @@ export interface DeviceSnapshot {
   screen_timeout: string;
   supply_alive: string;
   installed_themes: string[];
+  installed_theme_info?: Record<string, InstalledThemeInfo>;
   telemetry: Telemetry;
   recent_logs: string[];
 }
@@ -205,4 +215,44 @@ export function formatWeatherCondition(raw: string | null | undefined): string {
     .filter(Boolean)
     .map((w) => w[0].toUpperCase() + w.slice(1))
     .join(" ");
+}
+
+/** Returns > 0 if `a > b`, < 0 if `a < b`, 0 if equal. */
+export function compareSemver(a: string | null | undefined, b: string | null | undefined): number {
+  if (!a || !b) return 0;
+  const pa = a.trim().replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = b.trim().replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] ?? 0;
+    const db = pb[i] ?? 0;
+    if (da !== db) return da - db;
+  }
+  return 0;
+}
+
+export type ThemeUpdateStatus =
+  | { kind: "none" }
+  | { kind: "uptodate" }
+  | { kind: "version"; from: string; to: string }
+  | { kind: "modified" };
+
+export function getThemeUpdateStatus(
+  id: string,
+  localHash: string | null | undefined,
+  latestVersion: string | null | undefined,
+  snapshot: DeviceSnapshot | null
+): ThemeUpdateStatus {
+  if (!snapshot || !snapshot.installed_themes.includes(id)) {
+    return { kind: "none" };
+  }
+  const onDevice = snapshot.installed_theme_info?.[id];
+  if (!onDevice) return { kind: "none" };
+  if (latestVersion && onDevice.version && compareSemver(latestVersion, onDevice.version) > 0) {
+    return { kind: "version", from: onDevice.version, to: latestVersion };
+  }
+  if (localHash && onDevice.hash && localHash !== onDevice.hash) {
+    return { kind: "modified" };
+  }
+  return { kind: "uptodate" };
 }

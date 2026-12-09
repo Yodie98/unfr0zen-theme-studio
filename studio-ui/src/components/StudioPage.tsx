@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  ArrowUpCircle,
   CheckCircle2,
   ChevronDown,
   Copy,
@@ -27,7 +28,18 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cToShown, CheckResult, formatWeatherCondition, originBadgeClass, shownToC, SimState, ThemeItem } from "@/types";
+import {
+  cToShown,
+  CheckResult,
+  DeviceSnapshot,
+  formatWeatherCondition,
+  getThemeUpdateStatus,
+  InitState,
+  originBadgeClass,
+  shownToC,
+  SimState,
+  ThemeItem,
+} from "@/types";
 
 interface Props {
   workspace: string;
@@ -46,6 +58,8 @@ interface Props {
   onOpenRemix: (baseId: string) => void;
   onRequestDelete: (item: ThemeItem) => void;
   onOpenDeviceTab: () => void;
+  deviceSnapshot: DeviceSnapshot | null;
+  onInitState: (st: InitState) => void;
   onToast: (msg: string) => void;
 }
 
@@ -66,6 +80,8 @@ export function StudioPage({
   onOpenRemix,
   onRequestDelete,
   onOpenDeviceTab,
+  deviceSnapshot,
+  onInitState,
   onToast,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -167,6 +183,19 @@ export function StudioPage({
   const activeItem = themes.find((t) => t.id === selected);
   const isRemix = activeItem?.origin === "Remix";
   const canDelete = Boolean(activeItem?.in_workspace && themes.length > 1);
+  const updateStatus = getThemeUpdateStatus(selected, activeItem?.hash, activeItem?.version, deviceSnapshot);
+  const needsUpdate = updateStatus.kind === "version" || updateStatus.kind === "modified";
+
+  const handleBumpVersion = async (kind: "patch" | "minor") => {
+    try {
+      const st = await invoke<InitState>("bump_theme_version_cmd", { id: selected, kind });
+      onInitState(st);
+      const updated = st.themes.find((t) => t.id === selected);
+      onToast(`Bumped '${selected}' to v${updated?.version ?? "0.1.1"}`);
+    } catch (e) {
+      onToast(String(e));
+    }
+  };
 
   const budgetMs = sim.dial_px <= 320 ? 33.3 : 16.7;
   const targetFps = sim.dial_px <= 320 ? 30 : 60;
@@ -906,10 +935,26 @@ export function StudioPage({
                       disabled={!sshHost.trim() || deploying}
                       onClick={handleDeploy}
                     >
-                      <Rocket className="size-3.5 mr-1" />
-                      {deploying ? "Deploying…" : "Deploy"}
+                      {needsUpdate ? (
+                        <>
+                          <ArrowUpCircle className="size-3.5 mr-1" />
+                          {deploying ? "Updating…" : "Update"}
+                        </>
+                      ) : (
+                        <>
+                          <Rocket className="size-3.5 mr-1" />
+                          {deploying ? "Deploying…" : "Deploy"}
+                        </>
+                      )}
                     </Button>
                   </div>
+                  {needsUpdate && (
+                    <p className="text-[11px] text-primary">
+                      {updateStatus.kind === "version"
+                        ? `Thermostat has v${updateStatus.from} — local is v${updateStatus.to}`
+                        : "Local changes differ from the copy installed on your thermostat"}
+                    </p>
+                  )}
 
                   <Collapsible open={credsOpen} onOpenChange={setCredsOpen}>
                     <CollapsibleTrigger className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">
@@ -988,6 +1033,34 @@ export function StudioPage({
                     </p>
                   )}
                   {checkError && <p className="text-xs text-red-400">FAIL: {checkError}</p>}
+                  {isRemix && (
+                    <div className="pt-2 mt-1 border-t border-border flex items-center justify-between gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        Version{" "}
+                        <span className="font-mono text-foreground">
+                          v{activeItem?.version ?? "0.1.0"}
+                        </span>
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2 text-[11px]"
+                          onClick={() => handleBumpVersion("patch")}
+                        >
+                          + Patch
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2 text-[11px]"
+                          onClick={() => handleBumpVersion("minor")}
+                        >
+                          + Minor
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 

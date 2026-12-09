@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { FolderOpen, Plus, RefreshCw, Rocket, Upload, Wifi } from "lucide-react";
+import { ArrowUpCircle, FolderOpen, Plus, RefreshCw, Rocket, Upload, Wifi } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,6 +33,7 @@ import {
   CtlEvent,
   DeviceEvent,
   DeviceSnapshot,
+  getThemeUpdateStatus,
   InitState,
   SavedDevice,
   SimState,
@@ -54,8 +55,9 @@ export default function App() {
   const [renderError, setRenderError] = useState<string | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
 
-  // Catalog state
+  // Catalog + local remixes state
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const [remixes, setRemixes] = useState<CatalogItem[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -109,12 +111,25 @@ export default function App() {
     }
   };
 
+  const refreshRemixes = async () => {
+    try {
+      const local = await invoke<CatalogItem[]>("list_local_remixes_cmd");
+      setRemixes(local);
+    } catch {
+      // ignore if workspace unavailable
+    }
+  };
+
   const refreshCatalog = async () => {
     setCatalogLoading(true);
     setCatalogError(null);
     try {
-      const items = await invoke<CatalogItem[]>("fetch_catalog_cmd");
+      const [items, local] = await Promise.all([
+        invoke<CatalogItem[]>("fetch_catalog_cmd"),
+        invoke<CatalogItem[]>("list_local_remixes_cmd").catch(() => [] as CatalogItem[]),
+      ]);
       setCatalog(items);
+      setRemixes(local);
     } catch (e) {
       setCatalogError(String(e));
     } finally {
@@ -187,6 +202,7 @@ export default function App() {
       setReloadCount(st.reload_count);
       setNewModalOpen(false);
       setPage("studio");
+      refreshRemixes();
       const prompt = await invoke<string>("build_ai_prompt", { id: st.selected });
       await navigator.clipboard.writeText(prompt);
       showToast(`Created '${st.selected}' & copied AI prompt`);
@@ -202,6 +218,7 @@ export default function App() {
       setThemes(st.themes);
       setSelected(st.selected);
       setRenderError(st.error);
+      refreshRemixes();
       showToast(`Deleted remix '${deleteTarget.id}'`);
     } catch (e) {
       showToast(String(e));
@@ -280,14 +297,16 @@ export default function App() {
     setDeployRunning(true);
     setDeployErr(null);
     try {
-      const msg = await invoke<string>("deploy_catalog_theme_cmd", {
+      const snap = await invoke<DeviceSnapshot>("device_update_theme_cmd", {
         id: deployTarget.id,
         host: dev.host,
         port: dev.port || 22,
         password: sshPassword,
       });
+      setDeviceSnap(snap);
+      setDeviceConn("connected");
       setDeployTarget(null);
-      showToast(msg);
+      showToast(`Deployed '${deployTarget.name}' to ${dev.name}`);
       refreshCatalog();
     } catch (e) {
       setDeployErr(String(e));
@@ -339,7 +358,10 @@ export default function App() {
             {(
               [
                 ["studio", "Studio"],
-                ["catalog", catalog.length > 0 ? `Catalog (${catalog.length})` : "Catalog"],
+                [
+                  "catalog",
+                  catalog.length + remixes.length > 0 ? `Catalog (${catalog.length + remixes.length})` : "Catalog",
+                ],
                 ["device", "Device"],
               ] as const
             ).map(([id, label]) => {
@@ -471,6 +493,11 @@ export default function App() {
           onOpenRemix={(baseId) => openNewModal(baseId)}
           onRequestDelete={setDeleteTarget}
           onOpenDeviceTab={() => setPage("device")}
+          deviceSnapshot={deviceSnap}
+          onInitState={(st) => {
+            applyInitState(st);
+            refreshRemixes();
+          }}
           onToast={showToast}
         />
       )}
@@ -478,14 +505,25 @@ export default function App() {
       {page === "catalog" && (
         <CatalogPage
           items={catalog}
+          remixes={remixes}
+          deviceSnapshot={deviceSnap}
           loading={catalogLoading}
           error={catalogError}
           selectedId={selected}
           downloadingId={downloadingId}
           onPreview={handleCatalogPreview}
           onRemix={handleCatalogRemix}
+          onCopyPrompt={async (id) => {
+            const prompt = await invoke<string>("build_ai_prompt", { id });
+            await navigator.clipboard.writeText(prompt);
+            showToast(`Copied AI prompt for '${id}'`);
+          }}
           onDeploy={openCatalogDeployModal}
           onUncache={handleCatalogUncache}
+          onDeleteRemix={(id) => {
+            const found = themes.find((t) => t.id === id);
+            if (found) setDeleteTarget(found);
+          }}
         />
       )}
 
@@ -504,6 +542,8 @@ export default function App() {
           statusMsg={deviceMsg}
           snapshot={deviceSnap}
           onSnapshot={setDeviceSnap}
+          localThemes={themes}
+          catalogItems={catalog}
           addTrigger={addDeviceTrigger}
           onToast={showToast}
         />
@@ -550,7 +590,20 @@ export default function App() {
       <Dialog open={Boolean(deployTarget)} onOpenChange={(open) => !open && !deployRunning && setDeployTarget(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Deploy &apos;{deployTarget?.name}&apos;</DialogTitle>
+            <DialogTitle>
+              {(() => {
+                if (!deployTarget) return "Deploy";
+                const st = getThemeUpdateStatus(
+                  deployTarget.id,
+                  deployTarget.local_hash,
+                  deployTarget.version,
+                  deviceSnap
+                );
+                return st.kind === "version" || st.kind === "modified"
+                  ? `Update '${deployTarget.name}'`
+                  : `Deploy '${deployTarget.name}'`;
+              })()}
+            </DialogTitle>
             <DialogDescription>
               Select a thermostat and verify it is awake before deploying over SSH.
             </DialogDescription>
@@ -643,8 +696,23 @@ export default function App() {
               disabled={deployDevices.length === 0 || deployProbe !== "online" || deployRunning}
               onClick={handleConfirmCatalogDeploy}
             >
-              <Rocket className="size-3.5 mr-1.5" />
-              {deployRunning ? "Deploying…" : "Deploy & Activate"}
+              {(() => {
+                const st = deployTarget
+                  ? getThemeUpdateStatus(deployTarget.id, deployTarget.local_hash, deployTarget.version, deviceSnap)
+                  : { kind: "none" as const };
+                const isUpdate = st.kind === "version" || st.kind === "modified";
+                return isUpdate ? (
+                  <>
+                    <ArrowUpCircle className="size-3.5 mr-1.5" />
+                    {deployRunning ? "Updating…" : "Update & Activate"}
+                  </>
+                ) : (
+                  <>
+                    <Rocket className="size-3.5 mr-1.5" />
+                    {deployRunning ? "Deploying…" : "Deploy & Activate"}
+                  </>
+                );
+              })()}
             </Button>
           </DialogFooter>
         </DialogContent>

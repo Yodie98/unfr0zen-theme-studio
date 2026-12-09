@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   Activity,
   Archive,
+  ArrowUpCircle,
   ArrowUpRight,
   BatteryCharging,
   ChevronDown,
@@ -52,7 +53,16 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { DeviceSnapshot, formatTemp, formatWeatherCondition, LatestRelease, SavedDevice } from "@/types";
+import {
+  CatalogItem,
+  DeviceSnapshot,
+  formatTemp,
+  formatWeatherCondition,
+  getThemeUpdateStatus,
+  LatestRelease,
+  SavedDevice,
+  ThemeItem,
+} from "@/types";
 
 interface Props {
   host: string;
@@ -64,6 +74,8 @@ interface Props {
   statusMsg: string | null;
   snapshot: DeviceSnapshot | null;
   onSnapshot: (snap: DeviceSnapshot | null) => void;
+  localThemes: ThemeItem[];
+  catalogItems: CatalogItem[];
   addTrigger: number;
   onToast: (msg: string) => void;
 }
@@ -104,6 +116,8 @@ export function DevicePage({
   statusMsg,
   snapshot,
   onSnapshot,
+  localThemes,
+  catalogItems,
   addTrigger,
   onToast,
 }: Props) {
@@ -819,15 +833,63 @@ export function DevicePage({
                     {["stock", ...snapshot.installed_themes].map((id) => {
                       const isStock = id === "stock";
                       const isCur = snapshot.active_theme.toLowerCase() === id.toLowerCase();
+                      const onDevice = !isStock ? snapshot.installed_theme_info?.[id] : undefined;
+                      const localTheme = !isStock ? localThemes.find((t) => t.id === id) : undefined;
+                      const catalogItem = !isStock ? catalogItems.find((c) => c.id === id) : undefined;
+                      const updateStatus = !isStock
+                        ? getThemeUpdateStatus(
+                            id,
+                            localTheme?.hash ?? catalogItem?.local_hash,
+                            catalogItem?.version ?? localTheme?.version,
+                            snapshot
+                          )
+                        : { kind: "none" as const };
+                      const canUpdate = updateStatus.kind === "version" || updateStatus.kind === "modified";
                       return (
                         <div
                           key={id}
-                          className={`flex items-center justify-between rounded-md border px-2.5 py-1.5 text-xs ${
+                          className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-xs ${
                             isCur ? "border-primary/80 bg-primary/5" : "border-border bg-secondary/40"
                           }`}
                         >
-                          <span className="font-medium truncate">{isStock ? "Stock (default)" : id}</span>
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-medium truncate">{isStock ? "Stock (default)" : id}</span>
+                            {onDevice?.version && (
+                              <span className="text-[10.5px] text-muted-foreground shrink-0">
+                                v{onDevice.version}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {canUpdate && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    size="sm"
+                                    className="h-6 px-2 text-[11px]"
+                                    disabled={Boolean(busyAction) || isConnecting}
+                                    onClick={() =>
+                                      runAction(`Updated '${id}' on thermostat`, () =>
+                                        invoke<DeviceSnapshot>("device_update_theme_cmd", {
+                                          id,
+                                          host: effectiveHost,
+                                          port: effectivePort,
+                                          password,
+                                        })
+                                      )
+                                    }
+                                  >
+                                    <ArrowUpCircle className="size-3 mr-1" />
+                                    {updateStatus.kind === "version" ? `v${updateStatus.to}` : "Update"}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  {updateStatus.kind === "version"
+                                    ? `Update from v${updateStatus.from} to v${updateStatus.to}`
+                                    : "Local changes differ from thermostat — click to update"}
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
                             {isCur ? (
                               <Badge
                                 variant="outline"

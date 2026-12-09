@@ -29,6 +29,8 @@ pub struct ThemeItemDto {
     pub origin: String,
     pub in_workspace: bool,
     pub in_cache: bool,
+    pub version: Option<String>,
+    pub hash: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -46,6 +48,8 @@ pub struct CatalogItemDto {
     pub is_available: bool,
     pub in_cache: bool,
     pub in_workspace: bool,
+    pub local_version: Option<String>,
+    pub local_hash: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -402,11 +406,19 @@ impl StudioCore {
                 } else {
                     catalog::classify_local_theme(&id, &self.catalog_themes)
                 };
+                let dir = if in_ws {
+                    self.ws_themes.join(&id)
+                } else {
+                    self.cache_themes.join(&id)
+                };
+                let fp = device::compute_local_theme_fingerprint(&dir);
                 ThemeItemDto {
                     id,
                     origin: origin.label().to_string(),
                     in_workspace: in_ws,
                     in_cache,
+                    version: fp.version,
+                    hash: fp.hash,
                 }
             })
             .collect()
@@ -926,6 +938,13 @@ async fn fetch_catalog_cmd(state: State<'_, AppState>) -> Result<Vec<CatalogItem
         .map(|t| {
             let in_cache = cache_themes.join(&t.id).join("theme.lua").is_file();
             let in_ws = ws_themes.join(&t.id).join("theme.lua").is_file();
+            let fp = if in_ws {
+                Some(device::compute_local_theme_fingerprint(&ws_themes.join(&t.id)))
+            } else if in_cache {
+                Some(device::compute_local_theme_fingerprint(&cache_themes.join(&t.id)))
+            } else {
+                None
+            };
             CatalogItemDto {
                 author_url: t.author_url(),
                 source_url: t.source_url(),
@@ -940,9 +959,213 @@ async fn fetch_catalog_cmd(state: State<'_, AppState>) -> Result<Vec<CatalogItem
                 is_available: in_cache || in_ws,
                 in_cache,
                 in_workspace: in_ws,
+                local_version: fp.as_ref().and_then(|f| f.version.clone()),
+                local_hash: fp.map(|f| f.hash),
             }
         })
         .collect())
+}
+
+fn b64_encode(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = *chunk.get(1).unwrap_or(&0) as u32;
+        let b2 = *chunk.get(2).unwrap_or(&0) as u32;
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+        out.push(if chunk.len() > 1 { TABLE[((triple >> 6) & 0x3f) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[(triple & 0x3f) as usize] as char } else { '=' });
+    }
+    out
+}
+
+fn render_remix_thumbnail_data_uri(dir: &Path) -> String {
+    let Ok(theme) = Theme::load(dir) else {
+        return String::new();
+    };
+    let sim = SimState {
+        dial_px: 128,
+        mode: "heat".to_string(),
+        hvac: "heating",
+        ..SimState::default()
+    };
+    let ui = sim.build_ui(1.0, theme.design, 0.0, 0.0, -10.0, -10.0);
+    let Ok(mut renderer) = Renderer::new(128, 128) else {
+        return String::new();
+    };
+    let Ok(rgba) = crate::sim::render_to_rgba(&theme, &mut renderer, &ui, 128) else {
+        return String::new();
+    };
+    let Some(img) = image::RgbaImage::from_raw(128, 128, rgba) else {
+        return String::new();
+    };
+    let mut png_bytes = Vec::new();
+    let mut cursor = std::io::Cursor::new(&mut png_bytes);
+    if image::DynamicImage::ImageRgba8(img)
+        .write_to(&mut cursor, image::ImageFormat::Png)
+        .is_err()
+    {
+        return String::new();
+    }
+    format!("data:image/png;base64,{}", b64_encode(&png_bytes))
+}
+
+#[tauri::command]
+async fn list_local_remixes_cmd(state: State<'_, AppState>) -> Result<Vec<CatalogItemDto>, String> {
+    let (ws_themes, catalog_themes) = {
+        let core = state.core.lock().unwrap();
+        (core.ws_themes.clone(), core.catalog_themes.clone())
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut out = Vec::new();
+        let Ok(entries) = std::fs::read_dir(&ws_themes) else {
+            return out;
+        };
+        let mut ids: Vec<String> = entries
+            .flatten()
+            .filter_map(|e| {
+                let name = e.file_name().to_string_lossy().to_string();
+                if name == "common" || name.starts_with('.') {
+                    return None;
+                }
+                if e.path().join("theme.lua").is_file() {
+                    Some(name)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        ids.sort();
+        for id in ids {
+            let origin = catalog::classify_local_theme(&id, &catalog_themes);
+            if origin != ThemeOrigin::Remix {
+                continue;
+            }
+            let dir = ws_themes.join(&id);
+            let fp = device::compute_local_theme_fingerprint(&dir);
+            let meta: serde_json::Value = std::fs::read_to_string(dir.join("metadata.json"))
+                .ok()
+                .and_then(|s| serde_json::from_str(&s).ok())
+                .unwrap_or(serde_json::Value::Null);
+            let name = meta
+                .get("name")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .map(ToString::to_string)
+                .unwrap_or_else(|| id.clone());
+            let version = fp.version.clone().unwrap_or_else(|| "0.1.0".into());
+            let author_name = meta
+                .get("author")
+                .and_then(|v| v.as_str().or_else(|| v.get("name").and_then(|n| n.as_str())))
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Local workspace")
+                .to_string();
+            let license = meta
+                .get("license")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Local only")
+                .to_string();
+            let description = meta
+                .get("description")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Custom remix stored in your local Studio workspace.")
+                .to_string();
+            let preview = render_remix_thumbnail_data_uri(&dir);
+            out.push(CatalogItemDto {
+                id,
+                name,
+                version,
+                author_name,
+                author_url: None,
+                source_url: String::new(),
+                license,
+                description,
+                preview,
+                origin: "Remix".to_string(),
+                is_available: true,
+                in_cache: false,
+                in_workspace: true,
+                local_version: fp.version,
+                local_hash: Some(fp.hash),
+            });
+        }
+        out
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn bump_theme_version_cmd(state: State<'_, AppState>, id: String, kind: String) -> Result<InitStateDto, String> {
+    let core = state.core.lock().unwrap();
+    let dir = core.ws_themes.join(&id);
+    if !dir.join("theme.lua").is_file() {
+        return Err(format!("Remix '{id}' not found in workspace"));
+    }
+    let _new_ver = device::bump_local_theme_version(&dir, &id, &kind)?;
+    let cached_snapshot = device::load_snapshot(&core.cache_root);
+    Ok(InitStateDto {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        workspace: core.workspace.to_string_lossy().to_string(),
+        selected: core.selected.clone(),
+        themes: core.discover_themes(),
+        sim: SimDto::from(&core.sim),
+        conditions: CONDITIONS.iter().map(|s| (*s).to_string()).collect(),
+        ssh_host: core.ssh.host.clone(),
+        ssh_port: core.ssh.port,
+        cached_snapshot,
+        error: core.error.clone(),
+        reload_count: core.reload_count,
+    })
+}
+
+#[tauri::command]
+async fn device_update_theme_cmd(
+    state: State<'_, AppState>,
+    id: String,
+    host: String,
+    port: u16,
+    password: String,
+) -> Result<DeviceSnapshot, String> {
+    let (ws_themes, cache_themes, cache_root, catalog_entry, is_ws) = {
+        let mut core = state.core.lock().unwrap();
+        core.ssh.host = host.clone();
+        core.ssh.port = if port == 0 { 22 } else { port };
+        core.ssh.password = if password.is_empty() { "unfr0zen".into() } else { password.clone() };
+        device::save_profile(&core.cache_root, &core.ssh);
+        let is_ws = core.ws_themes.join(&id).join("theme.lua").is_file();
+        let entry = core.catalog_themes.iter().find(|t| t.id == id).cloned();
+        (core.ws_themes.clone(), core.cache_themes.clone(), core.cache_root.clone(), entry, is_ws)
+    };
+    let cfg = SshConfig {
+        host,
+        port: if port == 0 { 22 } else { port },
+        password: if password.is_empty() { "unfr0zen".into() } else { password },
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = if is_ws {
+            ws_themes.join(&id)
+        } else if let Some(entry) = catalog_entry {
+            catalog::download_theme(&entry, &cache_themes)?;
+            cache_themes.join(&id)
+        } else {
+            cache_themes.join(&id)
+        };
+        if !dir.join("theme.lua").is_file() {
+            return Err(format!("Theme '{id}' not found locally or in catalog"));
+        }
+        deploy::deploy_theme(&cfg, &dir, &id)?;
+        let snap = device::fetch_snapshot(&cfg)?;
+        device::save_snapshot(&cache_root, &snap);
+        Ok(snap)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -1442,11 +1665,14 @@ pub fn run(workspace: PathBuf, ws_themes: PathBuf, cache_themes: PathBuf, initia
             open_workspace_folder,
             open_external_url,
             fetch_catalog_cmd,
+            list_local_remixes_cmd,
+            bump_theme_version_cmd,
             download_catalog_theme_cmd,
             uncache_catalog_theme_cmd,
             probe_device_cmd,
             deploy_theme_cmd,
             deploy_catalog_theme_cmd,
+            device_update_theme_cmd,
             list_devices_cmd,
             save_devices_cmd,
             load_device_snapshot_cmd,

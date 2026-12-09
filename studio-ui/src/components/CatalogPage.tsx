@@ -1,49 +1,61 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ExternalLink, Eye, Rocket, Search, Sparkles, Trash2 } from "lucide-react";
+import { ArrowUpCircle, ExternalLink, Eye, Rocket, Search, Sparkles, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CatalogItem, originBadgeClass } from "@/types";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { CatalogItem, DeviceSnapshot, getThemeUpdateStatus, originBadgeClass } from "@/types";
 
 interface Props {
   items: CatalogItem[];
+  remixes: CatalogItem[];
+  deviceSnapshot: DeviceSnapshot | null;
   loading: boolean;
   error: string | null;
   selectedId: string;
   downloadingId: string | null;
   onPreview: (item: CatalogItem) => void;
   onRemix: (item: CatalogItem) => void;
+  onCopyPrompt: (id: string) => void;
   onDeploy: (item: CatalogItem) => void;
   onUncache: (id: string) => void;
+  onDeleteRemix: (id: string) => void;
 }
 
 export function CatalogPage({
   items,
+  remixes,
+  deviceSnapshot,
   loading,
   error,
   selectedId,
   downloadingId,
   onPreview,
   onRemix,
+  onCopyPrompt,
   onDeploy,
   onUncache,
+  onDeleteRemix,
 }: Props) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
 
+  const allItems = [...items, ...remixes];
   const officialCount = items.filter((t) => t.origin === "Official").length;
   const communityCount = items.filter((t) => t.origin === "Community").length;
-  const readyCount = items.filter((t) => t.is_available).length;
+  const downloadedCount = items.filter((t) => t.is_available).length;
+  const remixCount = remixes.length;
 
   const q = search.trim().toLowerCase();
-  const filtered = items.filter((item) => {
+  const filtered = allItems.filter((item) => {
     if (filter === "official" && item.origin !== "Official") return false;
     if (filter === "community" && item.origin !== "Community") return false;
-    if (filter === "ready" && !item.is_available) return false;
+    if (filter === "downloaded" && (item.origin === "Remix" || !item.is_available)) return false;
+    if (filter === "remixes" && item.origin !== "Remix") return false;
     if (!q) return true;
     return `${item.id} ${item.name} ${item.author_name} ${item.description}`.toLowerCase().includes(q);
   });
@@ -54,7 +66,7 @@ export function CatalogPage({
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Theme Catalog</h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Preview official & community themes cleanly from cache, deploy over SSH, or Remix into your workspace.
+            Preview official, community, and local remix themes, or deploy and update them over SSH.
           </p>
         </div>
         <div className="relative w-64">
@@ -72,7 +84,7 @@ export function CatalogPage({
         <Tabs value={filter} onValueChange={setFilter}>
           <TabsList className="h-8">
             <TabsTrigger value="all" className="text-xs h-7">
-              All ({items.length})
+              All ({allItems.length})
             </TabsTrigger>
             <TabsTrigger value="official" className="text-xs h-7">
               Official ({officialCount})
@@ -80,8 +92,11 @@ export function CatalogPage({
             <TabsTrigger value="community" className="text-xs h-7">
               Community ({communityCount})
             </TabsTrigger>
-            <TabsTrigger value="ready" className="text-xs h-7">
-              Ready ({readyCount})
+            <TabsTrigger value="downloaded" className="text-xs h-7">
+              Downloaded ({downloadedCount})
+            </TabsTrigger>
+            <TabsTrigger value="remixes" className="text-xs h-7">
+              Remixes ({remixCount})
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -97,117 +112,190 @@ export function CatalogPage({
       )}
 
       <ScrollArea className="flex-1 min-h-0 mt-3 pb-4 pr-2">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pb-6">
-          {filtered.map((item) => {
-            const isActive = selectedId === item.id;
-            const isBusy = downloadingId !== null;
-            const isThis = downloadingId === item.id;
-            return (
-              <Card
-                key={item.id}
-                className={`py-3.5 gap-0 transition-colors ${
-                  isActive ? "border-primary/80" : "hover:border-zinc-700"
-                }`}
-              >
-                <CardContent className="flex gap-3.5 h-full">
-                  <div className="shrink-0 flex items-center">
-                    <div className="size-16 rounded-full overflow-hidden border border-border bg-background">
-                      <img
-                        src={item.preview}
-                        alt={item.name}
-                        className="size-full object-cover"
-                        loading="lazy"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex-1 flex flex-col justify-between min-w-0">
-                    <div>
-                      <div className="flex items-center flex-wrap gap-1.5">
-                        <span className="text-sm font-semibold leading-tight">{item.name}</span>
-                        <span className="text-[11px] text-muted-foreground">v{item.version}</span>
-                        <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${originBadgeClass(item.origin)}`}>
-                          {item.origin}
-                        </Badge>
-                        {item.is_available && (
-                          <span className="text-[11px] text-emerald-400 font-medium">● Ready</span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1 flex-wrap">
-                        <span>by</span>
-                        {item.author_url ? (
-                          <button
-                            type="button"
-                            className="text-primary hover:underline cursor-pointer"
-                            onClick={() => invoke("open_external_url", { url: item.author_url })}
-                          >
-                            {item.author_name}
-                          </button>
+        {filtered.length === 0 ? (
+          <div className="py-16 text-center text-xs text-muted-foreground">
+            {filter === "remixes"
+              ? "No local remixes yet. Click + New Theme or Remix any catalog theme to get started."
+              : "No themes match your filter."}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pb-6">
+            {filtered.map((item) => {
+              const isRemix = item.origin === "Remix";
+              const isActive = selectedId === item.id;
+              const isBusy = downloadingId !== null;
+              const isThis = downloadingId === item.id;
+              const updateStatus = getThemeUpdateStatus(
+                item.id,
+                item.local_hash,
+                item.version,
+                deviceSnapshot
+              );
+              const needsUpdate = updateStatus.kind === "version" || updateStatus.kind === "modified";
+              return (
+                <Card
+                  key={`${item.origin}:${item.id}`}
+                  className={`py-3.5 gap-0 transition-colors ${
+                    isActive ? "border-primary/80" : "hover:border-zinc-700"
+                  }`}
+                >
+                  <CardContent className="flex gap-3.5 h-full">
+                    <div className="shrink-0 flex items-center">
+                      <div className="size-16 rounded-full overflow-hidden border border-border bg-background flex items-center justify-center">
+                        {item.preview ? (
+                          <img
+                            src={item.preview}
+                            alt={item.name}
+                            className="size-full object-cover"
+                            loading="lazy"
+                          />
                         ) : (
-                          <span>{item.author_name}</span>
+                          <span className="text-[10px] font-mono text-muted-foreground">{item.id.slice(0, 4)}</span>
                         )}
-                        <span>· {item.license}</span>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.description}</p>
                     </div>
+                    <div className="flex-1 flex flex-col justify-between min-w-0">
+                      <div>
+                        <div className="flex items-center flex-wrap gap-1.5">
+                          <span className="text-sm font-semibold leading-tight">{item.name}</span>
+                          <span className="text-[11px] text-muted-foreground">v{item.version}</span>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] px-1.5 py-0 ${originBadgeClass(item.origin)}`}
+                          >
+                            {item.origin}
+                          </Badge>
+                          {isRemix ? (
+                            <span className="text-[11px] text-muted-foreground">Local only</span>
+                          ) : (
+                            item.is_available && (
+                              <span className="text-[11px] text-emerald-400 font-medium">● Downloaded</span>
+                            )
+                          )}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1 flex-wrap">
+                          <span>by</span>
+                          {item.author_url ? (
+                            <button
+                              type="button"
+                              className="text-primary hover:underline cursor-pointer"
+                              onClick={() => invoke("open_external_url", { url: item.author_url })}
+                            >
+                              {item.author_name}
+                            </button>
+                          ) : (
+                            <span>{item.author_name}</span>
+                          )}
+                          <span>· {item.license}</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.description}</p>
+                      </div>
 
-                    <div className="mt-2.5 flex items-center flex-wrap gap-1.5">
-                      <Button
-                        size="sm"
-                        className="h-7 px-2.5 text-xs"
-                        disabled={isBusy}
-                        onClick={() => onPreview(item)}
-                      >
-                        <Eye className="size-3 mr-1" />
-                        {isThis ? "Fetching…" : isActive ? "View in Studio" : "Preview"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 px-2.5 text-xs"
-                        disabled={isBusy}
-                        onClick={() => onRemix(item)}
-                      >
-                        <Sparkles className="size-3 mr-1" />
-                        Remix…
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 px-2.5 text-xs"
-                        disabled={isBusy}
-                        onClick={() => onDeploy(item)}
-                      >
-                        <Rocket className="size-3 mr-1" />
-                        Deploy
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 text-xs text-muted-foreground"
-                        onClick={() => invoke("open_external_url", { url: item.source_url })}
-                      >
-                        Source
-                        <ExternalLink className="size-3 ml-1" />
-                      </Button>
-                      {item.is_available && (
+                      <div className="mt-2.5 flex items-center flex-wrap gap-1.5">
                         <Button
                           size="sm"
-                          variant="ghost"
-                          className="h-7 px-2 text-xs text-muted-foreground hover:text-red-400 ml-auto"
-                          title="Unload / remove local copy"
+                          className="h-7 px-2.5 text-xs"
                           disabled={isBusy}
-                          onClick={() => onUncache(item.id)}
+                          onClick={() => onPreview(item)}
                         >
-                          <Trash2 className="size-3" />
+                          <Eye className="size-3 mr-1" />
+                          {isThis ? "Fetching…" : isActive ? "View in Studio" : "Preview"}
                         </Button>
-                      )}
+
+                        {isRemix ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2.5 text-xs"
+                                disabled={isBusy}
+                                onClick={() => onCopyPrompt(item.id)}
+                              >
+                                <Sparkles className="size-3 mr-1" />
+                                AI Prompt
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Copy AI prompt to edit this theme</TooltipContent>
+                          </Tooltip>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2.5 text-xs"
+                            disabled={isBusy}
+                            onClick={() => onRemix(item)}
+                          >
+                            <Sparkles className="size-3 mr-1" />
+                            Remix…
+                          </Button>
+                        )}
+
+                        <Button
+                          size="sm"
+                          variant={needsUpdate ? "default" : "outline"}
+                          className="h-7 px-2.5 text-xs"
+                          disabled={isBusy}
+                          onClick={() => onDeploy(item)}
+                        >
+                          {needsUpdate ? (
+                            <>
+                              <ArrowUpCircle className="size-3 mr-1" />
+                              Update
+                            </>
+                          ) : (
+                            <>
+                              <Rocket className="size-3 mr-1" />
+                              Deploy
+                            </>
+                          )}
+                        </Button>
+
+                        {!isRemix && item.source_url && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs text-muted-foreground"
+                            onClick={() => invoke("open_external_url", { url: item.source_url })}
+                          >
+                            Source
+                            <ExternalLink className="size-3 ml-1" />
+                          </Button>
+                        )}
+
+                        {isRemix ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs text-muted-foreground hover:text-red-400 ml-auto"
+                            title="Delete local remix"
+                            disabled={isBusy}
+                            onClick={() => onDeleteRemix(item.id)}
+                          >
+                            <Trash2 className="size-3" />
+                          </Button>
+                        ) : (
+                          item.is_available && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs text-muted-foreground hover:text-red-400 ml-auto"
+                              title="Remove downloaded copy"
+                              disabled={isBusy}
+                              onClick={() => onUncache(item.id)}
+                            >
+                              <Trash2 className="size-3" />
+                            </Button>
+                          )
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </ScrollArea>
     </div>
   );
