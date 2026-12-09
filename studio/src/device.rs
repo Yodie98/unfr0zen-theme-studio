@@ -384,7 +384,10 @@ fn parse_native_json(text: &str) -> Telemetry {
         state.get("current_humidity"),
         dev.get("current_humidity"),
     ]);
+    let weather_current = weather.get("current");
     let outdoor_c = f64_any(&[
+        weather.get("temp_c"),
+        weather_current.and_then(|c| c.get("temp_c")),
         weather.get("outdoor_temperature"),
         weather.get("temperature"),
         weather.get("temp"),
@@ -393,10 +396,13 @@ fn parse_native_json(text: &str) -> Telemetry {
     let outdoor_humidity = f64_any(&[
         weather.get("outdoor_humidity"),
         weather.get("humidity"),
+        weather_current.and_then(|c| c.get("humidity")),
         state.get("outdoor_humidity"),
     ]);
     let weather_condition = str_any(&[
         weather.get("condition"),
+        weather.get("icon"),
+        weather_current.and_then(|c| c.get("condition")),
         weather.get("weather_condition"),
         state.get("weather_condition"),
     ]);

@@ -177,3 +177,32 @@ export function formatTemp(c: number | null, unitF: boolean): string {
   if (c === null || Number.isNaN(c)) return "—";
   return unitF ? `${Math.round(c * 1.8 + 32)}°F` : `${c.toFixed(1)}°C`;
 }
+
+const WEATHER_LABELS: Record<string, string> = {
+  sunny: "Sunny",
+  "clear-night": "Clear Night",
+  partlycloudy: "Partly Cloudy",
+  cloudy: "Cloudy",
+  fog: "Fog",
+  rainy: "Rainy",
+  pouring: "Pouring",
+  lightning: "Lightning",
+  "lightning-rainy": "Lightning & Rain",
+  snowy: "Snowy",
+  "snowy-rainy": "Snow & Rain",
+  hail: "Hail",
+  windy: "Windy",
+  "windy-variant": "Windy (Cloudy)",
+  exceptional: "Exceptional",
+};
+
+export function formatWeatherCondition(raw: string | null | undefined): string {
+  if (!raw) return "No weather";
+  const key = raw.trim().toLowerCase();
+  if (WEATHER_LABELS[key]) return WEATHER_LABELS[key];
+  return key
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(" ");
+}

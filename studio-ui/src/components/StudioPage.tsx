@@ -27,7 +27,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cToShown, CheckResult, originBadgeClass, shownToC, SimState, ThemeItem } from "@/types";
+import { cToShown, CheckResult, formatWeatherCondition, originBadgeClass, shownToC, SimState, ThemeItem } from "@/types";
 
 interface Props {
   workspace: string;
@@ -367,15 +367,22 @@ export function StudioPage({
         <div className="px-3.5 py-3 border-b border-border space-y-2.5">
           <div className="flex items-center gap-2">
             <Select value={selected} onValueChange={onSelectTheme}>
-              <SelectTrigger className="flex-1 h-9 bg-card">
+              <SelectTrigger className="flex-1 min-w-0 h-9 bg-card">
                 <SelectValue placeholder="Select theme" />
               </SelectTrigger>
               <SelectContent>
                 {themes.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    <div className="flex items-center justify-between gap-3 w-full">
-                      <span>{t.id}</span>
-                      <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${originBadgeClass(t.origin)}`}>
+                  <SelectItem
+                    key={t.id}
+                    value={t.id}
+                    className="[&>span:last-child]:flex [&>span:last-child]:flex-1 [&>span:last-child]:min-w-0"
+                  >
+                    <div className="flex items-center justify-between gap-2 w-full min-w-0">
+                      <span className="truncate">{t.id}</span>
+                      <Badge
+                        variant="outline"
+                        className={`shrink-0 text-[10px] px-1.5 py-0 ${originBadgeClass(t.origin)}`}
+                      >
                         {t.origin}
                       </Badge>
                     </div>
@@ -685,7 +692,7 @@ export function StudioPage({
                     <SelectContent>
                       {conditions.map((c) => (
                         <SelectItem key={c} value={c}>
-                          {c}
+                          {formatWeatherCondition(c)}
                         </SelectItem>
                       ))}
                     </SelectContent>

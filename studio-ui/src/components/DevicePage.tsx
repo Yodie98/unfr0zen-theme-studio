@@ -7,6 +7,7 @@ import {
   BatteryCharging,
   ChevronDown,
   ClipboardCopy,
+  Clock,
   Cpu,
   Droplets,
   Flame,
@@ -51,7 +52,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { DeviceSnapshot, formatTemp, LatestRelease, SavedDevice } from "@/types";
+import { DeviceSnapshot, formatTemp, formatWeatherCondition, LatestRelease, SavedDevice } from "@/types";
 
 interface Props {
   host: string;
@@ -128,6 +129,12 @@ export function DevicePage({
   const [logFilter, setLogFilter] = useState<"all" | "mqtt" | "theme" | "wake" | "error">("all");
   const [logSearch, setLogSearch] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [, setAgeTick] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setAgeTick((n) => n + 1), 15_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (addTrigger > 0) {
@@ -455,8 +462,21 @@ export function DevicePage({
               )}
             </div>
 
-            {/* Right: Actions for Active Thermostat */}
+            {/* Right: Last Refresh + Actions for Active Thermostat */}
             <div className="flex items-center gap-1.5">
+              {snapshot && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-muted-foreground mr-1.5 tabular-nums cursor-default">
+                      <Clock className="size-3 opacity-75" />
+                      Updated {formatAge(snapshot.fetched_epoch_ms)}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Last refreshed {new Date(snapshot.fetched_epoch_ms).toLocaleString()}
+                  </TooltipContent>
+                </Tooltip>
+              )}
               <Button
                 size="sm"
                 className="h-7 text-xs"
@@ -595,8 +615,8 @@ export function DevicePage({
                       <div className="text-2xl font-bold tracking-tight tabular-nums">
                         {formatTemp(t?.outdoor_c ?? null, unitF)}
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-0.5 capitalize truncate">
-                        {t?.weather_condition ?? "No weather"}
+                      <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                        {formatWeatherCondition(t?.weather_condition)}
                         {t?.outdoor_humidity !== null && t?.outdoor_humidity !== undefined
                           ? ` · ${Math.round(t.outdoor_humidity)}%`
                           : ""}
