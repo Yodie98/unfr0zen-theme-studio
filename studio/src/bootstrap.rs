@@ -56,7 +56,7 @@ pub fn default_user_workspace() -> PathBuf {
 /// Resolves the active workspace directory:
 /// 1. Explicit `--workspace` / `--themes-dir` override
 /// 2. Existing initialized workspace or repo in CWD (or its ancestors)
-/// 3. Existing repo ancestor of the executable (when running via `./run.sh` / `cargo run`)
+/// 3. Existing repo ancestor of the executable (when running via `cargo run`)
 /// 4. Standalone default (`~/Documents/unfr0zen-themes`) for installed `.app` / `.exe`
 pub fn resolve_workspace(explicit: Option<&Path>) -> PathBuf {
     if let Some(p) = explicit {

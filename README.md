@@ -63,7 +63,10 @@ When opened standalone, Studio automatically creates a clean workspace folder fo
   Unblock-File .\unfr0zen-theme-studio-windows-x86_64.exe
   ```
   (or on SmartScreen, click **More info → Run anyway**).
-- **Build from source:** Clone this repository and run `./run.sh` (macOS/Linux) or `.\run.ps1` (Windows).
+- **Build from source:** Requires Node.js 22+ and Rust. Clone with submodules (`git clone --recurse-submodules`), then run:
+  ```sh
+  (cd studio-ui && npm ci && npm run build) && cargo run --release --manifest-path studio/Cargo.toml
+  ```
 
 </details>
 
@@ -76,7 +79,12 @@ Studio includes a zero-port live IPC layer (`ctl`) so any coding agent can scaff
 Open an empty folder in **Claude Code, Cursor, Codex, Antigravity**, or your preferred coding agent and paste this prompt verbatim (no editing or placeholders required):
 
 ```text
-Download the latest prebuilt unfr0zen-theme-studio release binary for my OS from https://github.com/Yodie98/unfr0zen-theme-studio/releases/latest into ./.studio/bin/ (using unfr0zen-theme-studio-macos-arm64.tar.gz, unfr0zen-theme-studio-macos-x86_64.tar.gz, unfr0zen-theme-studio-linux-x86_64.tar.gz, or unfr0zen-theme-studio-windows-x86_64.exe). Clear OS download quarantine on the binary first (on macOS: `xattr -d com.apple.quarantine`; on Windows PowerShell: `Unblock-File`). If the current directory is my home directory, create and use `./unfr0zen-themes` instead of `.`. Run `init` on the workspace folder, read the generated AGENTS.md, and launch Studio with `--workspace <dir>` in the background. Don't create a theme yet — once you've verified everything is ready and the Studio window is open, summarize the workspace and ask what theme I'd like to design.
+Install or locate the latest unfr0zen Theme Studio release from https://github.com/Yodie98/unfr0zen-theme-studio/releases/latest for my OS:
+- macOS: if "/Applications/unfr0zen Theme Studio.app" is not installed yet, download unfr0zen-Theme-Studio-macos-arm64.dmg (Apple Silicon) or unfr0zen-Theme-Studio-macos-x86_64.dmg (Intel), mount it with `hdiutil attach -nobrowse`, copy "unfr0zen Theme Studio.app" to /Applications/, detach the DMG, and clear quarantine with `xattr -dr com.apple.quarantine "/Applications/unfr0zen Theme Studio.app"`. Use "/Applications/unfr0zen Theme Studio.app/Contents/MacOS/unfr0zen-theme-studio" for CLI commands and `open -a "/Applications/unfr0zen Theme Studio.app" --args --workspace <dir>` to launch the window.
+- Windows: download unfr0zen-theme-studio-windows-x86_64.exe into ./.studio/bin/ and run `Unblock-File` on it.
+- Linux: download and extract unfr0zen-theme-studio-linux-x86_64.tar.gz into ./.studio/bin/.
+
+If the current directory is my home directory, create and use `./unfr0zen-themes` as the workspace instead of `.`. Run `init` on the workspace folder, read the generated AGENTS.md, and open Studio on that workspace. Don't create a theme yet — once you've verified everything is ready and the Studio window is open, summarize the workspace and ask what theme I'd like to design.
 ```
 
 > [!TIP]

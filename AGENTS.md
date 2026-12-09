@@ -8,7 +8,7 @@ You are working in an **unfr0zen Theme Studio** workspace to design, live-previe
 
 > **IMPORTANT — Keep the user's Studio window live:** Immediately run `<studio> ctl --theme <id>` right after creating or switching to a theme so the user sees every edit hot-reload live in the open Studio window. (`<studio> new <id>` also attempts to switch an open Studio window automatically.)
 
-Locate the `unfr0zen-theme-studio` executable (either passed in the user's prompt, at `./.studio/bin/unfr0zen-theme-studio`, `./run.sh` / `.\run.ps1`, or `/Applications/unfr0zen Theme Studio.app/Contents/MacOS/unfr0zen-theme-studio`). Let `<studio>` denote that binary path.
+Locate the `unfr0zen-theme-studio` executable (either passed in the user's prompt, at `/Applications/unfr0zen Theme Studio.app/Contents/MacOS/unfr0zen-theme-studio`, or `./.studio/bin/unfr0zen-theme-studio`). Let `<studio>` denote that binary path.
 
 ### Workspace & Scaffolding Commands
 ```sh
@@ -63,7 +63,7 @@ If the user pasted a setup or handoff prompt without a design spec yet, **read t
 3. **Iterate & self-verify visually:**
    - Run `<studio> check <id>` after edits to catch any Lua or bounds error across all 12 scenes (320px & 480px).
    - Walk the live window through key states (`heating`, `cooling`, `heat-cool`, `eco`, `off`, `rainy-night`, `320`px) using `<studio> ctl`, and render `<studio> grid <id> previews/<id>-showcase.png` — **open and visually inspect the PNG** to verify typography, alignment, contrast, and spacing.
-4. **Deploy over SSH (only when the user asks):** The user can click **Deploy & Activate** in the **Advanced** tab, or use `./deploy.sh <id> root@<thermostat-ip>`.
+4. **Deploy over SSH (only when the user asks):** The user can click **Deploy & Activate** in Studio's **Advanced** tab or from the **Catalog** tab.
 5. **Submit to the official catalog (when the user wants to share it):**
    Follow [unfr0zen/themes — Contribute a theme](https://github.com/unfr0zen/themes#contribute-a-theme) and [`metadata.schema.json`](https://github.com/unfr0zen/themes/blob/main/metadata.schema.json):
    - Keep the theme self-contained (`common:` modules + its own files only; allowed extensions: `.lua`, `.ttf`, `.otf`, `.png`, `.txt`, `.md`, `LICENSE`, `COPYING`, and `metadata.json`).

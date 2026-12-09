@@ -20,14 +20,12 @@ jobs:
           - label: macos-arm64
             os: macos-latest
             target: aarch64-apple-darwin
-            tar_asset: unfr0zen-theme-studio-macos-arm64.tar.gz
             dmg_asset: unfr0zen-Theme-Studio-macos-arm64.dmg
             bin: unfr0zen-theme-studio
             kind: macos
           - label: macos-x86_64
             os: macos-15-intel
             target: x86_64-apple-darwin
-            tar_asset: unfr0zen-theme-studio-macos-x86_64.tar.gz
             dmg_asset: unfr0zen-Theme-Studio-macos-x86_64.dmg
             bin: unfr0zen-theme-studio
             kind: macos
@@ -40,7 +38,6 @@ jobs:
           - label: windows-x86_64
             os: windows-latest
             target: x86_64-pc-windows-msvc
-            zip_asset: unfr0zen-theme-studio-windows-x86_64.zip
             exe_asset: unfr0zen-theme-studio-windows-x86_64.exe
             bin: unfr0zen-theme-studio.exe
             kind: windows
@@ -79,14 +76,12 @@ jobs:
       - name: Build release binary
         run: cargo build --release --locked --manifest-path studio/Cargo.toml --target ${{ matrix.target }}
 
-      - name: Package macOS (.dmg + .tar.gz)
+      - name: Package macOS (.dmg)
         if: matrix.kind == 'macos'
         shell: bash
         run: |
           mkdir -p dist
           BIN_PATH="studio/target/${{ matrix.target }}/release/${{ matrix.bin }}"
-          codesign --force --sign - "$BIN_PATH"
-          COPYFILE_DISABLE=1 tar -C "studio/target/${{ matrix.target }}/release" -czf "dist/${{ matrix.tar_asset }}" "${{ matrix.bin }}"
           sh utils/make_macos_dmg.sh "$BIN_PATH" "dist/${{ matrix.dmg_asset }}"
 
       - name: Package Linux (.tar.gz)
@@ -96,14 +91,13 @@ jobs:
           mkdir -p dist
           COPYFILE_DISABLE=1 tar -C "studio/target/${{ matrix.target }}/release" -czf "dist/${{ matrix.tar_asset }}" "${{ matrix.bin }}"
 
-      - name: Package Windows (.exe + .zip)
+      - name: Package Windows (.exe)
         if: matrix.kind == 'windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $BinPath = "studio\target\${{ matrix.target }}\release\${{ matrix.bin }}"
           Copy-Item -Path $BinPath -Destination "dist\${{ matrix.exe_asset }}" -Force
-          Compress-Archive -Path $BinPath -DestinationPath "dist\${{ matrix.zip_asset }}" -Force
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
