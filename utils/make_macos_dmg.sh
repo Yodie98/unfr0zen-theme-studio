@@ -30,7 +30,10 @@ if [ -f "$root/assets/icon.png" ] && command -v sips >/dev/null 2>&1 && command 
     rm -rf "$iconset"
 fi
 
-cat >"$app_dir/Contents/Info.plist" <<'EOF'
+version=$(awk -F'"' '/^version *= *"/ {print $2; exit}' "$root/studio/Cargo.toml")
+version=${version:-0.2.1}
+
+cat >"$app_dir/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -50,9 +53,9 @@ cat >"$app_dir/Contents/Info.plist" <<'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.2.0</string>
+    <string>${version}</string>
     <key>CFBundleVersion</key>
-    <string>0.2.0</string>
+    <string>${version}</string>
     <key>LSMinimumSystemVersion</key>
     <string>12.0</string>
     <key>NSHighResolutionCapable</key>

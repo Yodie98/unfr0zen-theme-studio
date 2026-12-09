@@ -279,7 +279,7 @@ fn check_theme_cli(ws_themes: &Path, cache_themes: &Path, ws: &Path, args: &[Str
 
 fn print_help() {
     println!(
-        "unfr0zen Theme Studio v0.2 — desktop studio, catalog, SSH deployer & AI CLI for unfr0zen themes\n\n\
+        "unfr0zen Theme Studio v{} — desktop studio, catalog, SSH deployer & AI CLI for unfr0zen themes\n\n\
          USAGE:\n  \
            unfr0zen-theme-studio [theme] [--workspace <dir>]\n  \
            unfr0zen-theme-studio init [dir]\n  \
@@ -287,7 +287,8 @@ fn print_help() {
            unfr0zen-theme-studio ctl [--theme <id>] [--preset <name>] [--gen 480|320] [--unit F|C] [--ring +1|-1] [--screenshot <out.png>] [--status]\n  \
            unfr0zen-theme-studio check <theme>\n  \
            unfr0zen-theme-studio grid <theme> <out.png>\n  \
-           unfr0zen-theme-studio snapshot <theme> <out.png> [mode] [hour] [hvac] [turned] [condition]"
+           unfr0zen-theme-studio snapshot <theme> <out.png> [mode] [hour] [hvac] [turned] [condition]",
+        env!("CARGO_PKG_VERSION")
     );
 }
 

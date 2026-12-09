@@ -187,6 +187,7 @@ pub fn apply_shadcn_visuals(ctx: &egui::Context) {
     visuals.faint_bg_color = BG_MUTED;
     visuals.window_stroke = Stroke::new(1.0, BORDER);
     visuals.window_corner_radius = CornerRadius::same(8);
+    visuals.interact_cursor = Some(egui::CursorIcon::PointingHand);
     visuals.selection.bg_fill = CF_ORANGE_TINT;
     visuals.selection.stroke = Stroke::new(1.0, CF_ORANGE);
 
@@ -270,62 +271,196 @@ fn origin_badge(ui: &mut egui::Ui, origin: ThemeOrigin) {
         });
 }
 
+#[allow(clippy::too_many_arguments)]
+fn styled_button(
+    ui: &mut egui::Ui,
+    label: &str,
+    size: f32,
+    strong: bool,
+    radius: u8,
+    bg_idle: Color32,
+    stroke_idle: Stroke,
+    fg_idle: Color32,
+    bg_hover: Color32,
+    stroke_hover: Stroke,
+    fg_hover: Color32,
+    bg_active: Color32,
+    stroke_active: Stroke,
+) -> egui::Response {
+    ui.scope(|ui| {
+        let w = &mut ui.visuals_mut().widgets;
+        w.inactive.weak_bg_fill = bg_idle;
+        w.inactive.bg_fill = bg_idle;
+        w.inactive.bg_stroke = stroke_idle;
+        w.inactive.fg_stroke = Stroke::new(1.0, fg_idle);
+        w.inactive.corner_radius = CornerRadius::same(radius);
+
+        w.hovered.weak_bg_fill = bg_hover;
+        w.hovered.bg_fill = bg_hover;
+        w.hovered.bg_stroke = stroke_hover;
+        w.hovered.fg_stroke = Stroke::new(1.0, fg_hover);
+        w.hovered.corner_radius = CornerRadius::same(radius);
+        w.hovered.expansion = 0.0;
+
+        w.active.weak_bg_fill = bg_active;
+        w.active.bg_fill = bg_active;
+        w.active.bg_stroke = stroke_active;
+        w.active.fg_stroke = Stroke::new(1.0, fg_hover);
+        w.active.corner_radius = CornerRadius::same(radius);
+        w.active.expansion = 0.0;
+
+        let mut rt = RichText::new(label).size(size);
+        if strong {
+            rt = rt.strong();
+        }
+        ui.add(egui::Button::new(rt).corner_radius(CornerRadius::same(radius)))
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+    })
+    .inner
+}
+
 fn primary_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
-    let btn = egui::Button::new(RichText::new(label).size(12.0).strong().color(BG_CANVAS))
-        .fill(CF_ORANGE)
-        .stroke(Stroke::new(1.0, CF_ORANGE_HOVER))
-        .corner_radius(CornerRadius::same(6));
-    ui.add(btn)
+    styled_button(
+        ui,
+        label,
+        12.0,
+        true,
+        6,
+        CF_ORANGE,
+        Stroke::new(1.0, CF_ORANGE_HOVER),
+        BG_CANVAS,
+        Color32::from_rgb(255, 152, 66),
+        Stroke::new(1.0, Color32::from_rgb(255, 188, 122)),
+        BG_CANVAS,
+        Color32::from_rgb(218, 108, 18),
+        Stroke::new(1.0, CF_ORANGE),
+    )
 }
 
 fn outline_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
-    let btn = egui::Button::new(RichText::new(label).size(12.0).color(TEXT_PRIMARY))
-        .fill(BG_MUTED)
-        .stroke(Stroke::new(1.0, BORDER))
-        .corner_radius(CornerRadius::same(6));
-    ui.add(btn)
+    styled_button(
+        ui,
+        label,
+        12.0,
+        false,
+        6,
+        BG_MUTED,
+        Stroke::new(1.0, BORDER),
+        TEXT_PRIMARY,
+        BG_HOVER,
+        Stroke::new(1.0, BORDER_STRONG),
+        Color32::WHITE,
+        BG_ACTIVE,
+        Stroke::new(1.0, CF_ORANGE),
+    )
 }
 
 fn danger_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
-    let btn = egui::Button::new(RichText::new(label).size(12.0).strong().color(SEMANTIC_RED))
-        .fill(SEMANTIC_RED_BG)
-        .stroke(Stroke::new(1.0, SEMANTIC_RED_BORDER))
-        .corner_radius(CornerRadius::same(6));
-    ui.add(btn)
+    styled_button(
+        ui,
+        label,
+        12.0,
+        true,
+        6,
+        SEMANTIC_RED_BG,
+        Stroke::new(1.0, SEMANTIC_RED_BORDER),
+        SEMANTIC_RED,
+        Color32::from_rgb(84, 22, 28),
+        Stroke::new(1.0, SEMANTIC_RED),
+        Color32::from_rgb(254, 128, 128),
+        Color32::from_rgb(112, 26, 34),
+        Stroke::new(1.0, SEMANTIC_RED),
+    )
 }
 
 fn subtle_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
-    let btn = egui::Button::new(RichText::new(label).size(11.5).color(TEXT_SECONDARY))
-        .fill(BG_MUTED)
-        .stroke(Stroke::new(1.0, BORDER))
-        .corner_radius(CornerRadius::same(6));
-    ui.add(btn)
+    styled_button(
+        ui,
+        label,
+        11.5,
+        false,
+        6,
+        BG_MUTED,
+        Stroke::new(1.0, BORDER),
+        TEXT_SECONDARY,
+        BG_HOVER,
+        Stroke::new(1.0, BORDER_STRONG),
+        TEXT_PRIMARY,
+        BG_ACTIVE,
+        Stroke::new(1.0, BORDER_STRONG),
+    )
 }
 
 fn chip_button(ui: &mut egui::Ui, active: bool, label: &str) -> egui::Response {
-    let (fill, stroke, text_col) = if active {
-        (CF_ORANGE_TINT, Stroke::new(1.0, CF_ORANGE), TEXT_PRIMARY)
+    if active {
+        styled_button(
+            ui,
+            label,
+            11.5,
+            false,
+            6,
+            CF_ORANGE_TINT,
+            Stroke::new(1.0, CF_ORANGE),
+            TEXT_PRIMARY,
+            Color32::from_rgb(66, 34, 14),
+            Stroke::new(1.0, CF_ORANGE_HOVER),
+            Color32::WHITE,
+            Color32::from_rgb(78, 40, 16),
+            Stroke::new(1.0, CF_ORANGE_HOVER),
+        )
     } else {
-        (BG_MUTED, Stroke::new(1.0, BORDER), TEXT_SECONDARY)
-    };
-    let btn = egui::Button::new(RichText::new(label).size(11.5).color(text_col))
-        .fill(fill)
-        .stroke(stroke)
-        .corner_radius(CornerRadius::same(6));
-    ui.add(btn)
+        styled_button(
+            ui,
+            label,
+            11.5,
+            false,
+            6,
+            BG_MUTED,
+            Stroke::new(1.0, BORDER),
+            TEXT_SECONDARY,
+            BG_HOVER,
+            Stroke::new(1.0, BORDER_STRONG),
+            TEXT_PRIMARY,
+            BG_ACTIVE,
+            Stroke::new(1.0, CF_ORANGE),
+        )
+    }
 }
 
 fn segment_button(ui: &mut egui::Ui, active: bool, label: &str) -> egui::Response {
-    let (fill, stroke, text_col) = if active {
-        (BG_ACTIVE, Stroke::new(1.0, BORDER_STRONG), TEXT_PRIMARY)
+    if active {
+        styled_button(
+            ui,
+            label,
+            11.5,
+            false,
+            5,
+            BG_ACTIVE,
+            Stroke::new(1.0, BORDER_STRONG),
+            TEXT_PRIMARY,
+            Color32::from_rgb(48, 48, 54),
+            Stroke::new(1.0, BORDER_STRONG),
+            Color32::WHITE,
+            BG_ACTIVE,
+            Stroke::new(1.0, BORDER_STRONG),
+        )
     } else {
-        (Color32::TRANSPARENT, Stroke::NONE, TEXT_SECONDARY)
-    };
-    let btn = egui::Button::new(RichText::new(label).size(11.5).color(text_col))
-        .fill(fill)
-        .stroke(stroke)
-        .corner_radius(CornerRadius::same(5));
-    ui.add(btn)
+        styled_button(
+            ui,
+            label,
+            11.5,
+            false,
+            5,
+            Color32::TRANSPARENT,
+            Stroke::NONE,
+            TEXT_SECONDARY,
+            BG_HOVER,
+            Stroke::new(1.0, BORDER),
+            TEXT_PRIMARY,
+            BG_ACTIVE,
+            Stroke::new(1.0, BORDER_STRONG),
+        )
+    }
 }
 
 fn temp_slider(ui: &mut egui::Ui, sim: &SimState, temp_c: &mut f32, min_c: f32, max_c: f32, label: &str) -> bool {

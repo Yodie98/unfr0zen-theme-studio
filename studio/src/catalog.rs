@@ -125,7 +125,7 @@ fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(30))
-        .user_agent("unfr0zen-theme-studio/0.2")
+        .user_agent(concat!("unfr0zen-theme-studio/", env!("CARGO_PKG_VERSION")))
         .build()
 }
 
