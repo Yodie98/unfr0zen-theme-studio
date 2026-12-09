@@ -1,6 +1,6 @@
 # unfr0zen Theme Studio
 
-An interactive, hot-reloading desktop studio and AI-friendly workshop for building and deploying custom Lua home screen themes for **[unfr0zen](https://github.com/unfr0zen/unfr0zen)** Nest thermostats on **macOS, Linux, and Windows**.
+A standalone desktop app, theme catalog, SSH deployer, and AI-controllable workshop for **[unfr0zen](https://github.com/unfr0zen/unfr0zen)** Nest thermostats on **macOS, Windows, and Linux**.
 
 It embeds `unfr0zen`'s exact `nestlocal-theme` Lua 5.1 sandbox and software renderer (`tiny-skia` + `fontdue`) — so what you preview on your desktop is pixel-for-pixel what renders on your thermostat.
 
@@ -8,89 +8,73 @@ It embeds `unfr0zen`'s exact `nestlocal-theme` Lua 5.1 sandbox and software rend
 
 ---
 
-## Fastest Start: Copy This Prompt to Your AI Agent
+## Two Ways to Start (No Git or Rust Required)
 
-**No Rust required** — `./run.sh` and `.\run.ps1` automatically download the prebuilt binary for macOS, Linux, or Windows (and fall back to `cargo` if you want to build from source). Copy this block and paste it into Claude Code, Cursor, Codex, Antigravity, or any coding agent to set everything up and launch Studio:
+### Option 1 — Download the Desktop App (Browse, Preview, Deploy, or Build with AI)
+
+Grab the latest installer from **[GitHub Releases](https://github.com/Yodie98/unfr0zen-theme-studio/releases/latest)**:
+
+- **macOS (Apple Silicon):** `unfr0zen-Theme-Studio-macos-arm64.dmg`
+- **macOS (Intel):** `unfr0zen-Theme-Studio-macos-x86_64.dmg`
+- **Windows (`x86_64`):** `unfr0zen-theme-studio-windows-x86_64.exe`
+- **Linux (`x86_64`):** `unfr0zen-theme-studio-linux-x86_64.tar.gz`
+
+> **First-open note (unsigned builds):** On macOS, if Gatekeeper blocks the app, run `xattr -cr "/Applications/unfr0zen Theme Studio.app"` once (or Right-click → Open). On Windows SmartScreen, click **More info → Run anyway**.
+
+When opened standalone, Studio automatically creates a clean workspace at `~/Documents/unfr0zen-themes/` (with `AGENTS.md`, `themes/common/`, and `themes/starter/`). Browse the **Catalog**, preview any Official or Community theme on the live Nest dial, push straight to your thermostat over SSH, or click **`+ New Theme`** / **`Remix`** to create a custom dial and copy a ready-to-paste prompt for your AI coding agent.
+
+---
+
+### Option 2 — Paste One Prompt into Your AI Coding Agent
+
+Open an empty folder in Claude Code, Cursor, Codex, Antigravity, or any coding agent and paste this prompt verbatim (no editing or placeholders needed) — the agent will download the prebuilt app for your OS, initialize the workspace, read `AGENTS.md`, launch Studio, and ask what you want to create:
 
 ```text
-Clone https://github.com/Yodie98/unfr0zen-theme-studio.git with --recursive, read AGENTS.md to learn the unfr0zen theme API and workflow, and launch unfr0zen Theme Studio in the background (`./run.sh` on macOS/Linux or `.\run.ps1` on Windows). Don't create a theme yet — once the studio window is open and everything is ready, let me know and ask what theme I'd like to build.
+Download the latest prebuilt unfr0zen-theme-studio release binary for my OS from https://github.com/Yodie98/unfr0zen-theme-studio/releases/latest into ./.studio/bin/ (using unfr0zen-theme-studio-macos-arm64.tar.gz, unfr0zen-theme-studio-macos-x86_64.tar.gz, unfr0zen-theme-studio-linux-x86_64.tar.gz, or unfr0zen-theme-studio-windows-x86_64.exe). Run `init .` with that binary to initialize this folder, read the generated AGENTS.md, and launch it with `--workspace .` in the background. Don't create a theme yet — once you've verified everything is ready and the Studio window is open, summarize the workspace and ask what theme I'd like to design.
 ```
-
-Once Studio is open, you can also copy ready-made **New Theme** and **Edit Theme** prompts directly from the **Advanced** tab.
 
 ---
 
-## Features
+## Highlights
 
-- **Live hot-reload:** Save any `.lua` file and the circular Nest dial updates automatically within 250 ms.
-- **Both Nest display sizes:** Switch between **Gen 3 (480px)** and **Gen 1 / 2 / E (320px)** live from the top bar.
-- **Complete stock `unfr0zen` simulator:** Organized across three clean tabs:
-  - **General:** Mode (`Heat`, `Cool`, `Heat·Cool`, `Eco`, `Off`), HVAC activity, Target / Heat-Cool range & dial focus, Indoor temp, Humidity, Time to target, and Outdoor Weather (all 15 HA conditions + `none`, temp, humidity, forecast).
-  - **System:** Clock (`12h` / `24h`, live/manual, Dawn/Noon/Dusk/Night), Status flags (`Leaf`, `Fan`, `Early-On`, `Sunblock`, `Aux Heat`, `Emergency`, `PIN Lock`), Eco & Safety limits, and collapsible Wiring & Multi-Stage options.
-  - **Advanced:** Push & activate themes straight to your Nest over **SSH**, test SSH connectivity, switch back to the Stock dial, run the built-in 12-scene validator (at both 320px & 480px), export circular PNGs, 2×2 showcase grids, or `.tar.gz` bundles with a native Save dialog, and copy AI agent prompts.
-- **Built for stock `unfr0zen` & `unfr0zen/themes`:** Every theme you build works on stock `unfr0zen` out of the box and can be submitted directly to the [community theme catalog](https://github.com/unfr0zen/themes).
-- **Side-by-side Custom + Built-in browsing:** Compare your custom `themes/` folder against `unfr0zen`'s built-in reference themes.
+- **Two-Page `Studio` + `Catalog` Experience:**
+  - **Catalog:** Browse live Official and Community themes from [`unfr0zen/themes`](https://github.com/unfr0zen/themes) with clickable GitHub author & `Source ↗` links, filter by `Official` / `Community` / `Ready`, import `.tar.gz` bundles, preview cleanly from cache without cluttering your workspace, or click **`Remix`** to fork any dial into your workspace.
+  - **Studio:** Live 250 ms hot-reload, **Gen 3 (480px · 60 FPS)** & **Gen 1 / 2 / E (320px · 30 FPS)** hardware refresh matching with live **ARMv7 frame-budget badge**, all modes (`Heat`, `Cool`, `Heat·Cool`, `Eco`, `Off`), all 15 Home Assistant weather conditions, clock & status flags, SSH deploy, `.tar.gz` export, and 12-scene validator.
+- **Full AI Agent Live Control (`ctl`):** AI agents can drive the open Studio window in real time (`ctl --theme ... --preset rainy-night --gen 320 --ring +2 --screenshot ...`) with live chained **AI activity pills** in the top bar while reading back frame times and Lua errors.
+- **Origin Badges:** Every theme is tagged **`Official`**, **`Community`**, or **`Remix`** automatically.
 
 ---
 
-## Manual Quickstart
-
-Works out of the box on macOS, Linux, and Windows via [prebuilt binaries](https://github.com/Yodie98/unfr0zen-theme-studio/releases) (or builds from source automatically if [Rust](https://rustup.rs/) is installed).
+## CLI Reference (Built into the App Binary)
 
 ```sh
-git clone --recursive https://github.com/Yodie98/unfr0zen-theme-studio.git
-cd unfr0zen-theme-studio
+# Initialize a theme workspace (writes AGENTS.md, themes/common/, themes/starter/)
+unfr0zen-theme-studio init [dir]
 
-# macOS / Linux
-./run.sh solstice
+# Create a new custom theme (from starter, or remix an existing theme)
+unfr0zen-theme-studio new my-dial
+unfr0zen-theme-studio new my-remix --from solstice
 
-# Windows (PowerShell)
-.\run.ps1 solstice
+# Drive a running Studio window live
+unfr0zen-theme-studio ctl --theme my-dial --preset cooling --gen 320
+unfr0zen-theme-studio ctl --status
+
+# Validate all 12 stock scenes across both 320px and 480px
+unfr0zen-theme-studio check my-dial
+
+# Render circular showcase grid or single snapshot PNG
+unfr0zen-theme-studio grid my-dial previews/my-dial-showcase.png
+unfr0zen-theme-studio snapshot my-dial previews/heat.png heat 14 heating 0 partlycloudy
 ```
 
-### CLI Commands
-
-```sh
-# Launch interactive Studio on a specific theme
-./run.sh starter
-
-# Validate a theme across 12 stock scenes at both 320px and 480px
-./run.sh --check solstice
-
-# Render a 2x2 showcase grid PNG
-./run.sh --grid solstice previews/solstice-showcase.png
-
-# Render a single circular snapshot PNG
-./run.sh --snapshot solstice previews/heat.png heat 14 heating 0 partlycloudy
-
-# Preview themes from another directory
-./run.sh --themes-dir /path/to/my/themes
-```
-
-### Deploying to a Thermostat (SSH)
-
-Use the **Advanced** tab inside Studio, or run the CLI script:
-
-```sh
-./deploy.sh solstice root@<thermostat-ip>
-# or set NEST_HOST=root@<thermostat-ip> (optional: NEST_SSH_PASS=...)
-```
-
-Copies the theme atomically to `/media/scratch/.unfr0zen/themes/<id>` and triggers an immediate live reload on the thermostat.
-
----
-
-## Included Themes
-
-- **`themes/starter/`** — Minimal ~150-line template covering every stock thermostat mode, ring turn, humidity, clock, and layer caching.
-- **`themes/solstice/`** — Dark obsidian climate dial with subtle mode-tinted atmosphere, smooth heating and cooling animations, turn-revealed tick scale, Eco `MIN`/`MAX` + Safety limits, bespoke vector weather glyphs, animated rain/snow/lightning, outdoor thermal range bar, and Leaf/PIN Lock indicators (also published in [unfr0zen/themes](https://github.com/unfr0zen/themes)).
+*(Building from source is also supported anytime via `./run.sh` on macOS/Linux or `.\run.ps1` on Windows.)*
 
 ---
 
 ## Submit Your Theme to the Official Catalog
 
-Once your theme passes `--check` and looks great on your thermostat, you can share it so anyone running `unfr0zen` can install it straight from Home Assistant:
+Once your custom theme passes `check` and looks great on your thermostat, share it so anyone running `unfr0zen` can install it from Home Assistant:
 
-1. Follow the **[Contribute a theme](https://github.com/unfr0zen/themes#contribute-a-theme)** guide in [`unfr0zen/themes`](https://github.com/unfr0zen/themes).
+1. Follow **[Contribute a theme](https://github.com/unfr0zen/themes#contribute-a-theme)** in [`unfr0zen/themes`](https://github.com/unfr0zen/themes).
 2. Add a `LICENSE` (plus font/asset licenses) and a [`metadata.json`](https://github.com/unfr0zen/themes/blob/main/metadata.schema.json) (see `themes/solstice/metadata.json` for a complete example).
 3. Open a pull request — CircleCI validates and renders your theme across every state, and merged themes are automatically signed and published to the marketplace.

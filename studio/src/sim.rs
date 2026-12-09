@@ -53,7 +53,7 @@ pub const SCENE_PRESETS: &[ScenePreset] = &[
     ScenePreset { id: "missing", label: "No Weather / Humidity" },
 ];
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct SimState {
     pub dial_px: u32,
     pub unit_f: bool,
@@ -179,6 +179,7 @@ impl SimState {
         if self.unit_f { c * 1.8 + 32.0 } else { c }
     }
 
+    #[allow(clippy::wrong_self_convention)]
     pub fn from_shown(&self, shown: f32) -> f32 {
         if self.unit_f { (shown - 32.0) / 1.8 } else { shown }
     }
@@ -590,11 +591,8 @@ pub fn export_showcase_grid(dir: &Path, base_sim: &SimState, out: &Path) -> Resu
     let gw = DIAL_480 * 2 + pad * 3;
     let gh = DIAL_480 * 2 + pad * 3;
     let mut canvas = vec![0u8; (gw * gh * 4) as usize];
-    for px in canvas.chunks_exact_mut(4) {
-        px[0] = 9;
-        px[1] = 9;
-        px[2] = 11;
-        px[3] = 255;
+    for px in canvas.as_chunks_mut::<4>().0 {
+        *px = [9, 9, 11, 255];
     }
     let offsets = [
         (pad, pad),
@@ -663,7 +661,8 @@ pub fn validate_theme(dir: &Path, theme_id: &str) -> Result<CheckReport, String>
     let theme = Theme::load(dir)?;
     let load_ms = load_start.elapsed().as_secs_f32() * 1000.0;
 
-    let cases: [(&str, fn(&mut SimState), f64); 12] = [
+    type SceneCase = (&'static str, fn(&mut SimState), f64);
+    let cases: [SceneCase; 12] = [
         ("heat-heating-F", |s| { s.unit_f = true; s.apply_preset("heating"); }, -100.0),
         ("heat-heating-C", |s| { s.unit_f = false; s.apply_preset("heating"); }, -100.0),
         ("cool-cooling-F", |s| { s.unit_f = true; s.apply_preset("cooling"); }, -100.0),
@@ -686,8 +685,7 @@ pub fn validate_theme(dir: &Path, theme_id: &str) -> Result<CheckReport, String>
         let mut renderer = Renderer::new(dial_px, dial_px).map_err(|e| e.to_string())?;
         renderer.use_fonts(&theme.fonts)?;
         for (label, setup, turned) in cases {
-            let mut s = SimState::default();
-            s.dial_px = dial_px;
+            let mut s = SimState { dial_px, ..SimState::default() };
             setup(&mut s);
             s.sanitize();
             let ui = s.build_ui(2.4, theme.design, if turned > 0.0 { 0.35 } else { 0.0 }, 0.0, 0.0, turned);
