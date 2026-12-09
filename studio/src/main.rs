@@ -377,8 +377,16 @@ fn run_or_exit(res: Result<(), String>) {
 fn main() {
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
 
+    if matches!(raw_args.first().map(String::as_str), Some("-V" | "--version" | "version")) {
+        println!("unfr0zen-theme-studio {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     if matches!(raw_args.first().map(String::as_str), Some("-h" | "--help" | "help")) {
-        print_help();
+        if let Some(sub) = raw_args.get(1).map(String::as_str) {
+            print_subcommand_help(sub);
+        } else {
+            print_help();
+        }
         return;
     }
     if raw_args.first().map(String::as_str) == Some("init") {
@@ -418,6 +426,14 @@ fn main() {
     }
 
     if subcmd.is_none() {
+        if has_help_flag(&cleaned_args) {
+            print_help();
+            return;
+        }
+        if cleaned_args.iter().any(|a| matches!(a.as_str(), "-V" | "--version")) {
+            println!("unfr0zen-theme-studio {}", env!("CARGO_PKG_VERSION"));
+            return;
+        }
         let mut i = 0;
         while i < cleaned_args.len() {
             match cleaned_args[i].as_str() {
@@ -433,7 +449,12 @@ fn main() {
                     subcmd = Some(("grid", cleaned_args[i + 1..].to_vec()));
                     break;
                 }
-                other if !other.starts_with('-') && initial.is_none() => {
+                psn if psn.starts_with("-psn_") => {}
+                flag if flag.starts_with('-') => {
+                    eprintln!("Unknown option: {flag}\nRun `unfr0zen-theme-studio --help` for usage.");
+                    std::process::exit(2);
+                }
+                other if initial.is_none() => {
                     initial = Some(other.to_string());
                 }
                 _ => {}
