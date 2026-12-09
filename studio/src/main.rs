@@ -31,12 +31,88 @@ fn find_theme_dir(workspace_themes: &Path, cache_themes: &Path, workspace: &Path
         .ok_or_else(|| format!("theme '{name}' not found in {} or catalog cache", workspace_themes.display()))
 }
 
+fn print_subcommand_help(sub: &str) {
+    match sub {
+        "init" => println!(
+            "USAGE: unfr0zen-theme-studio init [dir] [--force]\n\n\
+             Initializes a workspace folder with AGENTS.md, themes/common/, and themes/starter/.\n\
+             Refuses to initialize your home directory directly unless --force is passed."
+        ),
+        "new" => println!(
+            "USAGE: unfr0zen-theme-studio new <theme-id> [--from <base-theme>] [--workspace <dir>]\n\n\
+             Scaffolds a new theme in themes/<theme-id>/ and switches an open Studio window to it."
+        ),
+        "ctl" => println!(
+            "USAGE: unfr0zen-theme-studio ctl [OPTIONS]\n\n\
+             Drives a running Studio window live over local IPC.\n\
+             OPTIONS:\n  \
+               --workspace <dir>         Target workspace directory\n  \
+               --theme <id>              Switch active theme\n  \
+               --preset <name>           heating, heat-idle, cooling, heat-cool, eco, off, rainy-night, snowy-day, storm, locked, missing\n  \
+               --mode <m>                heat, cool, heat-cool, eco, off\n  \
+               --hvac <h>                idle, heating, cooling\n  \
+               --unit <F|C>              Temperature display unit\n  \
+               --gen <480|320>           Display size (480 = Gen 3, 320 = Gen 1/2/E)\n  \
+               --condition <name>        Home Assistant weather condition\n  \
+               --ring <+N|-N>            Simulate turning the Nest ring\n  \
+               --page <studio|catalog>   Switch active page\n  \
+               --screenshot <out.png>    Render current dial state to PNG\n  \
+               --reload                  Force reload current theme\n  \
+               --status                  Print current live JSON state without modifying it"
+        ),
+        "check" => println!(
+            "USAGE: unfr0zen-theme-studio check <theme-id> [--workspace <dir>]\n\n\
+             Validates theme rules and renders all 12 stock scenes at both 320px and 480px."
+        ),
+        "grid" => println!(
+            "USAGE: unfr0zen-theme-studio grid <theme-id> <out.png> [--workspace <dir>]\n\n\
+             Renders a 2x2 circular showcase grid PNG."
+        ),
+        "snapshot" => println!(
+            "USAGE: unfr0zen-theme-studio snapshot <theme-id> <out.png> [mode] [hour] [hvac] [turned] [condition]\n\n\
+             Renders a single 480x480 circular snapshot PNG."
+        ),
+        _ => print_help(),
+    }
+}
+
+fn has_help_flag(args: &[String]) -> bool {
+    args.iter().any(|a| matches!(a.as_str(), "-h" | "--help"))
+}
+
 fn cmd_init(args: &[String]) -> Result<(), String> {
-    let target = args
-        .first()
-        .filter(|a| !a.starts_with('-'))
-        .map(PathBuf::from)
+    if has_help_flag(args) {
+        print_subcommand_help("init");
+        return Ok(());
+    }
+    let mut force = false;
+    let mut raw_target: Option<PathBuf> = None;
+    for arg in args {
+        match arg.as_str() {
+            "--force" => force = true,
+            other if !other.starts_with('-') && raw_target.is_none() => {
+                raw_target = Some(PathBuf::from(other));
+            }
+            _ => {}
+        }
+    }
+    let target = raw_target
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let resolved = target.canonicalize().unwrap_or_else(|_| target.clone());
+    if !force {
+        let is_root = resolved.parent().is_none();
+        let is_home = bootstrap::home_dir()
+            .map(|h| h.canonicalize().unwrap_or(h))
+            .is_some_and(|h| h == resolved);
+        if is_home || is_root {
+            let suggested = bootstrap::default_user_workspace();
+            return Err(format!(
+                "Refusing to initialize {} directly. Create or pick a dedicated folder instead, e.g.:\n  unfr0zen-theme-studio init \"{}\"\n(or pass --force if you really want to initialize this directory).",
+                resolved.display(),
+                suggested.display()
+            ));
+        }
+    }
     std::fs::create_dir_all(&target).map_err(|e| format!("{}: {e}", target.display()))?;
     let _ = std::fs::write(target.join(".unfr0zen-studio"), "1\n");
     let themes_dir = bootstrap::ensure_workspace(&target)?;
@@ -299,6 +375,17 @@ fn run_or_exit(res: Result<(), String>) {
     }
 }
 
+fn load_app_icon() -> Option<egui::IconData> {
+    const ICON_PNG: &[u8] = include_bytes!("../../assets/icon.png");
+    let img = image::load_from_memory(ICON_PNG).ok()?.into_rgba8();
+    let (width, height) = img.dimensions();
+    Some(egui::IconData {
+        rgba: img.into_raw(),
+        width,
+        height,
+    })
+}
+
 fn main() -> eframe::Result<()> {
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
 
@@ -334,7 +421,12 @@ fn main() -> eframe::Result<()> {
     let mut subcmd: Option<(&str, Vec<String>)> = None;
     if let Some(first) = cleaned_args.first().map(String::as_str) {
         if matches!(first, "new" | "ctl" | "check" | "grid" | "snapshot") {
-            subcmd = Some((first, cleaned_args[1..].to_vec()));
+            let rest = cleaned_args[1..].to_vec();
+            if has_help_flag(&rest) {
+                print_subcommand_help(first);
+                return Ok(());
+            }
+            subcmd = Some((first, rest));
         }
     }
 
@@ -394,11 +486,15 @@ fn main() -> eframe::Result<()> {
         return Ok(());
     }
 
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("unfr0zen Theme Studio")
+        .with_inner_size([1040.0, 725.0])
+        .with_min_inner_size([940.0, 660.0]);
+    if let Some(icon) = load_app_icon() {
+        viewport = viewport.with_icon(std::sync::Arc::new(icon));
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("unfr0zen Theme Studio")
-            .with_inner_size([1040.0, 725.0])
-            .with_min_inner_size([940.0, 660.0]),
+        viewport,
         ..Default::default()
     };
     eframe::run_native(

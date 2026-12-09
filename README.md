@@ -37,17 +37,29 @@ Grab the latest standalone build from **[GitHub Releases](https://github.com/Yod
 | **Windows (`x86_64`)** | `unfr0zen-theme-studio-windows-x86_64.exe` |
 | **Linux (`x86_64`)** | `unfr0zen-theme-studio-linux-x86_64.tar.gz` |
 
-When opened standalone, Studio automatically creates a clean workspace at `~/Documents/unfr0zen-themes/` (with `AGENTS.md`, `themes/common/`, and `themes/starter/`). Catalog themes download into your OS cache so browsing never clutters your workspace.
+When opened standalone, Studio automatically creates a clean workspace folder for your custom themes and `AGENTS.md`, while Catalog themes download into your OS cache so browsing never clutters your workspace:
+
+| OS | Default Workspace | Catalog Cache |
+| --- | --- | --- |
+| **macOS** | `~/Documents/unfr0zen-themes` | `~/Library/Caches/unfr0zen-theme-studio/catalog` |
+| **Windows** | `%USERPROFILE%\Documents\unfr0zen-themes` | `%LOCALAPPDATA%\unfr0zen-theme-studio\cache\catalog` |
+| **Linux** | `~/Documents/unfr0zen-themes` *(or `~/unfr0zen-themes`)* | `$XDG_CACHE_HOME/unfr0zen-theme-studio/catalog` *(or `~/.cache/…`)* |
+
+*(Passing `--workspace <dir>` or running `init .` inside a project folder uses that folder instead.)*
 
 <details>
 <summary>First-open notes (unsigned macOS / Windows builds) and building from source</summary>
 
-- **macOS:** Builds are currently unsigned. If Gatekeeper blocks the app on first launch, run:
+- **macOS:** Builds are currently unsigned. If Gatekeeper blocks the app on first launch, clear the quarantine attribute once:
   ```sh
   xattr -cr "/Applications/unfr0zen Theme Studio.app"
   ```
-  (or Right-click → **Open**).
-- **Windows:** On SmartScreen, click **More info → Run anyway**.
+  (or Right-click → **Open**). For a downloaded CLI binary, run `xattr -d com.apple.quarantine <binary>`.
+- **Windows:** Clear the downloaded file's Mark-of-the-Web in PowerShell once:
+  ```powershell
+  Unblock-File .\unfr0zen-theme-studio-windows-x86_64.exe
+  ```
+  (or on SmartScreen, click **More info → Run anyway**).
 - **Build from source:** Clone this repository and run `./run.sh` (macOS/Linux) or `.\run.ps1` (Windows).
 
 </details>
@@ -61,7 +73,7 @@ Studio includes a zero-port live IPC layer (`ctl`) so any coding agent can scaff
 Open an empty folder in **Claude Code, Cursor, Codex, Antigravity**, or your preferred coding agent and paste this prompt verbatim (no editing or placeholders required):
 
 ```text
-Download the latest prebuilt unfr0zen-theme-studio release binary for my OS from https://github.com/Yodie98/unfr0zen-theme-studio/releases/latest into ./.studio/bin/ (using unfr0zen-theme-studio-macos-arm64.tar.gz, unfr0zen-theme-studio-macos-x86_64.tar.gz, unfr0zen-theme-studio-linux-x86_64.tar.gz, or unfr0zen-theme-studio-windows-x86_64.exe). Run `init .` with that binary to initialize this folder, read the generated AGENTS.md, and launch it with `--workspace .` in the background. Don't create a theme yet — once you've verified everything is ready and the Studio window is open, summarize the workspace and ask what theme I'd like to design.
+Download the latest prebuilt unfr0zen-theme-studio release binary for my OS from https://github.com/Yodie98/unfr0zen-theme-studio/releases/latest into ./.studio/bin/ (using unfr0zen-theme-studio-macos-arm64.tar.gz, unfr0zen-theme-studio-macos-x86_64.tar.gz, unfr0zen-theme-studio-linux-x86_64.tar.gz, or unfr0zen-theme-studio-windows-x86_64.exe). Clear OS download quarantine on the binary first (on macOS: `xattr -d com.apple.quarantine`; on Windows PowerShell: `Unblock-File`). If the current directory is my home directory, create and use `./unfr0zen-themes` instead of `.`. Run `init` on the workspace folder, read the generated AGENTS.md, and launch Studio with `--workspace <dir>` in the background. Don't create a theme yet — once you've verified everything is ready and the Studio window is open, summarize the workspace and ask what theme I'd like to design.
 ```
 
 > [!TIP]

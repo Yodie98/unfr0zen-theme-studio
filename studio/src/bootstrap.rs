@@ -35,7 +35,7 @@ const SOLSTICE_SEED_FILES: &[(&str, &[u8])] = &[
     ("fonts/OFL-Figtree.txt", include_bytes!("../../themes/solstice/fonts/OFL-Figtree.txt")),
 ];
 
-fn home_dir() -> Option<PathBuf> {
+pub fn home_dir() -> Option<PathBuf> {
     std::env::var_os("HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("USERPROFILE").map(PathBuf::from))
