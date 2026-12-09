@@ -18,8 +18,8 @@
 <p align="center">
   <img src="assets/studio-screenshot.png?v=0.2.0" width="100%" alt="unfr0zen Theme Studio running Solstice on macOS">
 </p>
-<p
-<img width="1030" height="716" alt="image" src="https://github.com/user-attachments/assets/1cd3ff35-8ce5-4b24-8869-76e24519b9fb" />
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/1cd3ff35-8ce5-4b24-8869-76e24519b9fb" width="100%" alt="unfr0zen Theme Studio Catalog browsing official and community themes">
 </p>
 
 Embeds `unfr0zen`'s exact `nestlocal-theme` Lua 5.1 sandbox and software renderer (`tiny-skia` + `fontdue`). What you preview on your desktop is pixel-for-pixel what renders on your thermostat — with 250 ms hot-reload, hardware refresh-rate matching, live ARMv7 frame-budget warnings, and one-click SSH deploy.
