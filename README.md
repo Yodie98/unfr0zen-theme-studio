@@ -4,7 +4,7 @@
 
 # unfr0zen Theme Studio
 
-**Design, live-preview, validate, and deploy custom Lua home screen themes for [unfr0zen](https://github.com/unfr0zen/unfr0zen) Nest thermostats — pixel-for-pixel on macOS, Windows, and Linux.**
+**Design, live-preview, validate, and deploy custom Lua home screen themes for Nest Learning Thermostats running [unfr0zen](https://github.com/unfr0zen/unfr0zen) — pixel-for-pixel on macOS, Windows, and Linux.**
 
 [![GitHub Release](https://img.shields.io/github/v/release/Yodie98/unfr0zen-theme-studio?color=f38020)](https://github.com/Yodie98/unfr0zen-theme-studio/releases/latest)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-27272a)](#download)

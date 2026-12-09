@@ -1,6 +1,6 @@
 # AI Agent Guide — Designing Themes with unfr0zen Theme Studio
 
-You are working in an **unfr0zen Theme Studio** workspace to design, live-preview, visually verify, and deploy custom Lua home screen themes for stock **[unfr0zen](https://github.com/unfr0zen/unfr0zen)** Nest thermostats.
+You are working in an **unfr0zen Theme Studio** workspace to design, live-preview, visually verify, and deploy custom Lua home screen themes for Nest Learning Thermostats running stock **[unfr0zen](https://github.com/unfr0zen/unfr0zen)**.
 
 ---
 
