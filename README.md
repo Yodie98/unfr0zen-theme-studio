@@ -165,7 +165,7 @@ Once your custom theme passes `check` and looks great on your thermostat, share 
 
 1. Follow **[Contribute a theme](https://github.com/unfr0zen/themes#contribute-a-theme)** in [`unfr0zen/themes`](https://github.com/unfr0zen/themes).
 2. Add a `LICENSE` (plus font/asset licenses) and a [`metadata.json`](https://github.com/unfr0zen/themes/blob/main/metadata.schema.json) (see `themes/solstice/metadata.json` for a complete example).
-3. Open a pull request — CircleCI validates and renders your theme across every state, and merged themes are automatically signed and published to the marketplace.
+3. Open a pull request.
 
 ---
 
