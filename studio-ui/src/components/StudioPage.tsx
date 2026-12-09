@@ -804,7 +804,6 @@ export function StudioPage({
                       ["sunblock", "Sunblock"],
                       ["aux", "Aux heat"],
                       ["emergency", "Emergency heat"],
-                      ["missing_indoor", "Missing indoor"],
                       ["safety_active", "Safety active"],
                     ] as const
                   ).map(([key, label]) => (
@@ -816,6 +815,13 @@ export function StudioPage({
                       />
                     </label>
                   ))}
+                  <label className="flex items-center justify-between gap-2 cursor-pointer">
+                    <span className="text-muted-foreground">Missing weather</span>
+                    <Switch
+                      checked={!sim.show_outdoor}
+                      onCheckedChange={(v) => patchSim({ show_outdoor: !v })}
+                    />
+                  </label>
                 </CardContent>
               </Card>
 
