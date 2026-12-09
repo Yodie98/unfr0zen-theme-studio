@@ -6,10 +6,10 @@
 
 **Design, live-preview, validate, and deploy custom Lua home screen themes for Nest Learning Thermostats running [unfr0zen](https://github.com/unfr0zen/unfr0zen) — pixel-for-pixel on macOS, Windows, and Linux.**
 
-[![GitHub Release](https://img.shields.io/github/v/release/Yodie98/unfr0zen-theme-studio?color=f38020)](https://github.com/Yodie98/unfr0zen-theme-studio/releases/latest)
+[![GitHub Release](https://img.shields.io/github/v/release/yodie98/unfr0zen-theme-studio?color=f38020)](https://github.com/yodie98/unfr0zen-theme-studio/releases/latest)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-27272a)](#download)
 [![Themes Catalog](https://img.shields.io/badge/catalog-unfr0zen%2Fthemes-06b6d4)](https://github.com/unfr0zen/themes)
-[![License](https://img.shields.io/github/license/Yodie98/unfr0zen-theme-studio)](LICENSE)
+[![License](https://img.shields.io/github/license/yodie98/unfr0zen-theme-studio)](LICENSE)
 
 **[Download](#download) · [Design with AI](#design-with-ai) · [Supported Thermostats](#supported-thermostats) · [CLI](#cli) · [Submit a Theme](#submit-to-the-official-catalog)**
 
@@ -31,7 +31,7 @@ Embeds `unfr0zen`'s exact `nestlocal-theme` Lua 5.1 sandbox and software rendere
 
 ## Download
 
-Grab the latest standalone build from **[GitHub Releases](https://github.com/Yodie98/unfr0zen-theme-studio/releases/latest)** — no Git or Rust required:
+Grab the latest standalone build from **[GitHub Releases](https://github.com/yodie98/unfr0zen-theme-studio/releases/latest)** — no Git or Rust required:
 
 | Platform | Package |
 | --- | --- |
@@ -79,7 +79,7 @@ Studio includes a zero-port live IPC layer (`ctl`) so any coding agent can scaff
 Open an empty folder in **Claude Code, Cursor, Codex, Antigravity**, or your preferred coding agent and paste this prompt verbatim (no editing or placeholders required):
 
 ```text
-Install or locate the latest unfr0zen Theme Studio release from https://github.com/Yodie98/unfr0zen-theme-studio/releases/latest for my OS:
+Install or locate the latest unfr0zen Theme Studio release from https://github.com/yodie98/unfr0zen-theme-studio/releases/latest for my OS:
 - macOS: if "/Applications/unfr0zen Theme Studio.app" is not installed yet, download unfr0zen-Theme-Studio-macos-arm64.dmg (Apple Silicon) or unfr0zen-Theme-Studio-macos-x86_64.dmg (Intel), mount it with `hdiutil attach -nobrowse`, copy "unfr0zen Theme Studio.app" to /Applications/, detach the DMG, and clear quarantine with `xattr -dr com.apple.quarantine "/Applications/unfr0zen Theme Studio.app"`. Use "/Applications/unfr0zen Theme Studio.app/Contents/MacOS/unfr0zen-theme-studio" for CLI commands and `open -a "/Applications/unfr0zen Theme Studio.app" --args --workspace <dir>` to launch the window.
 - Windows: download unfr0zen-theme-studio-windows-x86_64.exe into ./.studio/bin/ and run `Unblock-File` on it.
 - Linux: download and extract unfr0zen-theme-studio-linux-x86_64.tar.gz into ./.studio/bin/.
