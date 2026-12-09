@@ -1,4 +1,7 @@
 .DS_Store
+.studio-cmd*
+.studio-state*
+.studio/
 studio/target/
 studio/bin/
 previews/

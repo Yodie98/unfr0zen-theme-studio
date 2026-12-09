@@ -11,32 +11,39 @@ permissions:
 
 jobs:
   build:
-    name: Build (${{ matrix.asset }})
+    name: Build (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - label: macos-arm64
+            os: macos-latest
             target: aarch64-apple-darwin
-            asset: unfr0zen-theme-studio-macos-arm64.tar.gz
+            tar_asset: unfr0zen-theme-studio-macos-arm64.tar.gz
+            dmg_asset: unfr0zen-Theme-Studio-macos-arm64.dmg
             bin: unfr0zen-theme-studio
-            archive: tar
-          - os: macos-15-intel
+            kind: macos
+          - label: macos-x86_64
+            os: macos-15-intel
             target: x86_64-apple-darwin
-            asset: unfr0zen-theme-studio-macos-x86_64.tar.gz
+            tar_asset: unfr0zen-theme-studio-macos-x86_64.tar.gz
+            dmg_asset: unfr0zen-Theme-Studio-macos-x86_64.dmg
             bin: unfr0zen-theme-studio
-            archive: tar
-          - os: ubuntu-latest
+            kind: macos
+          - label: linux-x86_64
+            os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            asset: unfr0zen-theme-studio-linux-x86_64.tar.gz
+            tar_asset: unfr0zen-theme-studio-linux-x86_64.tar.gz
             bin: unfr0zen-theme-studio
-            archive: tar
-          - os: windows-latest
+            kind: linux
+          - label: windows-x86_64
+            os: windows-latest
             target: x86_64-pc-windows-msvc
-            asset: unfr0zen-theme-studio-windows-x86_64.zip
+            zip_asset: unfr0zen-theme-studio-windows-x86_64.zip
+            exe_asset: unfr0zen-theme-studio-windows-x86_64.exe
             bin: unfr0zen-theme-studio.exe
-            archive: zip
+            kind: windows
 
     steps:
       - name: Checkout
@@ -46,7 +53,7 @@ jobs:
           fetch-depth: 1
 
       - name: Install Linux GUI dependencies
-        if: runner.os == 'Linux'
+        if: matrix.kind == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -61,25 +68,36 @@ jobs:
       - name: Build release binary
         run: cargo build --release --locked --manifest-path studio/Cargo.toml --target ${{ matrix.target }}
 
-      - name: Package (tar.gz)
-        if: matrix.archive == 'tar'
+      - name: Package macOS (.dmg + .tar.gz)
+        if: matrix.kind == 'macos'
         shell: bash
         run: |
           mkdir -p dist
-          COPYFILE_DISABLE=1 tar -C "studio/target/${{ matrix.target }}/release" -czf "dist/${{ matrix.asset }}" "${{ matrix.bin }}"
+          BIN_PATH="studio/target/${{ matrix.target }}/release/${{ matrix.bin }}"
+          COPYFILE_DISABLE=1 tar -C "studio/target/${{ matrix.target }}/release" -czf "dist/${{ matrix.tar_asset }}" "${{ matrix.bin }}"
+          sh utils/make_macos_dmg.sh "$BIN_PATH" "dist/${{ matrix.dmg_asset }}"
 
-      - name: Package (zip)
-        if: matrix.archive == 'zip'
+      - name: Package Linux (.tar.gz)
+        if: matrix.kind == 'linux'
+        shell: bash
+        run: |
+          mkdir -p dist
+          COPYFILE_DISABLE=1 tar -C "studio/target/${{ matrix.target }}/release" -czf "dist/${{ matrix.tar_asset }}" "${{ matrix.bin }}"
+
+      - name: Package Windows (.exe + .zip)
+        if: matrix.kind == 'windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "studio\target\${{ matrix.target }}\release\${{ matrix.bin }}" -DestinationPath "dist\${{ matrix.asset }}" -Force
+          $BinPath = "studio\target\${{ matrix.target }}\release\${{ matrix.bin }}"
+          Copy-Item -Path $BinPath -Destination "dist\${{ matrix.exe_asset }}" -Force
+          Compress-Archive -Path $BinPath -DestinationPath "dist\${{ matrix.zip_asset }}" -Force
 
-      - name: Upload artifact
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.asset }}
-          path: dist/${{ matrix.asset }}
+          name: assets-${{ matrix.label }}
+          path: dist/*
 
   publish:
     name: Publish GitHub Release
