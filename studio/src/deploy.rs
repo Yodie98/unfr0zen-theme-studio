@@ -1,7 +1,9 @@
 //! SSH-only thermostat deployment and `.tar.gz` bundle export for unfr0zen Theme Studio.
 
+use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 #[derive(Clone, Debug)]
 pub struct SshConfig {
@@ -21,10 +23,24 @@ impl Default for SshConfig {
 }
 
 impl SshConfig {
+    pub fn host_only(&self) -> Result<String, String> {
+        let trimmed = self.host.trim();
+        if trimmed.is_empty() {
+            return Err("Enter a thermostat IP address".into());
+        }
+        if trimmed.contains(char::is_whitespace) {
+            return Err("Host cannot contain spaces".into());
+        }
+        Ok(match trimmed.split_once('@') {
+            Some((_, h)) => h.to_string(),
+            None => trimmed.to_string(),
+        })
+    }
+
     pub fn target(&self) -> Result<String, String> {
         let trimmed = self.host.trim();
         if trimmed.is_empty() {
-            return Err("Enter a thermostat IP or root@<ip>".into());
+            return Err("Enter a thermostat IP address".into());
         }
         if trimmed.contains(char::is_whitespace) {
             return Err("Host cannot contain spaces".into());
@@ -35,6 +51,72 @@ impl SshConfig {
             Ok(format!("root@{trimmed}"))
         }
     }
+}
+
+/// Fast non-blocking TCP probe on `<host>:<port>` to detect when a sleeping Nest wakes up.
+pub fn tcp_probe(cfg: &SshConfig, timeout: Duration) -> bool {
+    let Ok(host) = cfg.host_only() else { return false };
+    let Ok(addrs) = (host.as_str(), cfg.port).to_socket_addrs() else {
+        return false;
+    };
+    for addr in addrs {
+        if TcpStream::connect_timeout(&addr, timeout).is_ok() {
+            return true;
+        }
+    }
+    false
+}
+
+/// Runs a single command over SSH and returns stdout.
+pub fn run_ssh(cfg: &SshConfig, remote_cmd: &str) -> Result<String, String> {
+    let askpass = AskPassGuard::create(&cfg.password)?;
+    let mut cmd = ssh_command(cfg, &askpass, remote_cmd)?;
+    let out = cmd.output().map_err(|e| format!("Failed to run ssh: {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if err.is_empty() { "SSH command failed".into() } else { err });
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).to_string())
+}
+
+/// Activates an already-installed theme on the thermostat (or `"stock"`).
+pub fn activate_theme(cfg: &SshConfig, theme_id: &str) -> Result<String, String> {
+    if theme_id != "stock" {
+        validate_theme_id(theme_id)?;
+    }
+    let remote = format!(
+        "set -e; printf '%s\\n' '{theme_id}' > /media/data/nestlocal.theme; \
+         if [ -d /var/run/unfr0zen ]; then printf '%s\\n' '{theme_id}' > /var/run/unfr0zen/theme.request; fi"
+    );
+    run_ssh(cfg, &remote)?;
+    Ok(format!("Activated theme '{theme_id}' on thermostat"))
+}
+
+/// Safely removes a theme directory from `/media/scratch/.unfr0zen/themes/<id>`.
+/// If it is currently active on the thermostat, switches back to `stock` first.
+pub fn remove_remote_theme(cfg: &SshConfig, theme_id: &str) -> Result<String, String> {
+    validate_theme_id(theme_id)?;
+    if theme_id == "common" || theme_id == "stock" {
+        return Err(format!("Refusing to delete protected theme '{theme_id}'"));
+    }
+    let remote = format!(
+        "set -e; \
+         cur=$(cat /media/data/nestlocal.theme 2>/dev/null | tr -d '\\r\\n' | tr '[:upper:]' '[:lower:]'); \
+         want=$(printf '%s' '{theme_id}' | tr '[:upper:]' '[:lower:]'); \
+         if [ \"$cur\" = \"$want\" ]; then \
+           printf 'stock\\n' > /media/data/nestlocal.theme; \
+           if [ -d /var/run/unfr0zen ]; then printf 'stock\\n' > /var/run/unfr0zen/theme.request; fi; \
+         fi; \
+         rm -rf '/media/scratch/.unfr0zen/themes/{theme_id}'"
+    );
+    run_ssh(cfg, &remote)?;
+    Ok(format!("Removed theme '{theme_id}' from thermostat"))
+}
+
+/// Cleanly restarts `nestlocal` on the thermostat via its init script.
+pub fn restart_nestlocal(cfg: &SshConfig) -> Result<String, String> {
+    run_ssh(cfg, "/etc/init.d/nestlocal restart")?;
+    Ok("Restarted nestlocal on thermostat".into())
 }
 
 struct AskPassGuard {

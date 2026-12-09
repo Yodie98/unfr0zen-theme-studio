@@ -16,10 +16,13 @@
 </div>
 
 <p align="center">
-  <img src="assets/studio-screenshot.png?v=0.2.0" width="100%" alt="unfr0zen Theme Studio running Solstice on macOS">
+  <img src="assets/studio-screenshot.png?v=0.3.0" width="100%" alt="unfr0zen Theme Studio live preview and simulator">
 </p>
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/1cd3ff35-8ce5-4b24-8869-76e24519b9fb" width="100%" alt="unfr0zen Theme Studio Catalog browsing official and community themes">
+  <img src="assets/catalog-screenshot.png?v=0.3.0" width="100%" alt="unfr0zen Theme Studio Catalog browsing official and community themes">
+</p>
+<p align="center">
+  <img src="assets/device-screenshot.png?v=0.3.0" width="100%" alt="unfr0zen Theme Studio Device console managing a live Nest thermostat">
 </p>
 
 Embeds `unfr0zen`'s exact `nestlocal-theme` Lua 5.1 sandbox and software renderer (`tiny-skia` + `fontdue`). What you preview on your desktop is pixel-for-pixel what renders on your thermostat — with 250 ms hot-reload, hardware refresh-rate matching, live ARMv7 frame-budget warnings, and one-click SSH deploy.
@@ -96,10 +99,10 @@ Studio mirrors both Nest display resolutions and frame-rate budgets so you catch
 
 ## What's Inside
 
-- **Catalog:** Browse live Official and Community themes from [`unfr0zen/themes`](https://github.com/unfr0zen/themes) with clickable GitHub author and `Source ↗` links, filter by `Official` / `Community` / `Ready`, import `.tar.gz` bundles, preview cleanly from cache, or **`Remix`** any dial into your workspace.
-- **Studio:** Live 250 ms hot-reload, **Match Nest (60 / 30 FPS)** pacing, live **ARMv7 frame-budget badge** (`OK` / `Heavy` / `Over budget`), every thermostat mode (`Heat`, `Cool`, `Heat·Cool`, `Eco`, `Off`), all 15 Home Assistant weather conditions, interactive ring turning, clock & status flags, 12-scene validator, `.tar.gz` export, and one-click SSH deploy.
-- **Origin Badges:** Every theme is tagged **`Official`**, **`Community`**, or **`Remix`** across the switcher and catalog.
-- **Deploying to Your Thermostat (SSH):** Pushing a theme from **Advanced → Deploy & Activate** copies it to `/media/scratch/.unfr0zen/themes/<id>` and reloads live — no reboot or reflashing. Once deployed, it automatically appears in the **Nest screen's Theme menu** as well as your **Home Assistant theme selector (MQTT, Zigbee, or Matter)**, and you can switch back to **Stock** anytime with one click. *(Requires SSH enabled in `unfr0zen`; wake the Nest screen if Wi-Fi is asleep.)*
+- **Studio:** Built with **Tauri v2 + `shadcn/ui`**, featuring live 250 ms hot-reload, **Match Nest (60 / 30 FPS)** pacing, live **ARMv7 frame-budget badge** (`OK` / `Heavy` / `Over budget`), configurable **Auto Leaf thresholds**, smart mode/HVAC presets, all 15 Home Assistant weather conditions, interactive ring turning, 12-scene validator, `.tar.gz` export, and one-click AI prompt copy on remixes.
+- **Catalog:** Browse live Official and Community themes from [`unfr0zen/themes`](https://github.com/unfr0zen/themes) with clickable GitHub author and `Source ↗` links, filter by `Official` / `Community` / `Ready`, import `.tar.gz` bundles, preview cleanly from cache, **`Remix`** any dial into your workspace, or **`Deploy`** directly to an online thermostat.
+- **Device:** Multi-thermostat tabs with sleep-aware snapshot caching and **`Wait for Wake (60s)`** detection, live 4-card telemetry (**Indoor**, **Target**, **Humidity**, **Outdoor** + battery voltage), hardware & firmware specs with official **`unfr0zen` OTA update checker**, safe **Config Backup** and **Redacted Diagnostic Report**, service controls (`Restart nestlocal`), on-device theme manager (`Activate` / `Stock` / `Delete`), and a filterable `nestlocal.log` console.
+- **Deploying to Your Thermostat (SSH):** Defaults to `root` / `unfr0zen` on port `22` (with optional custom credentials). Deploying copies your theme to `/media/scratch/.unfr0zen/themes/<id>` and reloads live — no reboot or reflashing. Once deployed, it automatically appears in the **Nest screen's Theme menu** as well as your **Home Assistant theme selector (MQTT, Zigbee, or Matter)**.
 
 ---
 

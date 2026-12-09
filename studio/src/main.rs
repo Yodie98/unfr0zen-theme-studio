@@ -2,18 +2,17 @@
 
 #![allow(dead_code)]
 
-mod app;
 mod bootstrap;
 mod catalog;
 mod deploy;
+mod device;
 mod engine;
 mod ipc;
 mod sim;
+mod tauri_app;
 
 use std::path::{Path, PathBuf};
 
-use app::StudioApp;
-use eframe::egui;
 use engine::soft::Renderer;
 use engine::theme::Theme;
 use ipc::CtlCommand;
@@ -375,31 +374,19 @@ fn run_or_exit(res: Result<(), String>) {
     }
 }
 
-fn load_app_icon() -> Option<egui::IconData> {
-    const ICON_PNG: &[u8] = include_bytes!("../../assets/icon.png");
-    let img = image::load_from_memory(ICON_PNG).ok()?.into_rgba8();
-    let (width, height) = img.dimensions();
-    Some(egui::IconData {
-        rgba: img.into_raw(),
-        width,
-        height,
-    })
-}
-
-fn main() -> eframe::Result<()> {
+fn main() {
     let raw_args: Vec<String> = std::env::args().skip(1).collect();
 
     if matches!(raw_args.first().map(String::as_str), Some("-h" | "--help" | "help")) {
         print_help();
-        return Ok(());
+        return;
     }
     if raw_args.first().map(String::as_str) == Some("init") {
         run_or_exit(cmd_init(&raw_args[1..]));
-        return Ok(());
+        return;
     }
 
     let mut explicit_ws: Option<PathBuf> = None;
-    let mut screenshot_out: Option<PathBuf> = None;
     let mut initial: Option<String> = None;
     let mut cleaned_args: Vec<String> = Vec::with_capacity(raw_args.len());
 
@@ -424,7 +411,7 @@ fn main() -> eframe::Result<()> {
             let rest = cleaned_args[1..].to_vec();
             if has_help_flag(&rest) {
                 print_subcommand_help(first);
-                return Ok(());
+                return;
             }
             subcmd = Some((first, rest));
         }
@@ -434,13 +421,6 @@ fn main() -> eframe::Result<()> {
         let mut i = 0;
         while i < cleaned_args.len() {
             match cleaned_args[i].as_str() {
-                "--screenshot" => {
-                    if let Some(p) = cleaned_args.get(i + 1) {
-                        screenshot_out = Some(PathBuf::from(p));
-                        i += 2;
-                        continue;
-                    }
-                }
                 "--check" => {
                     subcmd = Some(("check", cleaned_args[i + 1..].to_vec()));
                     break;
@@ -483,32 +463,8 @@ fn main() -> eframe::Result<()> {
             _ => unreachable!(),
         };
         run_or_exit(res);
-        return Ok(());
+        return;
     }
 
-    let mut viewport = egui::ViewportBuilder::default()
-        .with_title("unfr0zen Theme Studio")
-        .with_inner_size([1040.0, 725.0])
-        .with_min_inner_size([940.0, 660.0]);
-    if let Some(icon) = load_app_icon() {
-        viewport = viewport.with_icon(std::sync::Arc::new(icon));
-    }
-    let options = eframe::NativeOptions {
-        viewport,
-        ..Default::default()
-    };
-    eframe::run_native(
-        "unfr0zen Theme Studio",
-        options,
-        Box::new(move |cc| {
-            Ok(Box::new(StudioApp::new(
-                cc.egui_ctx.clone(),
-                workspace,
-                ws_themes,
-                cache_themes,
-                initial,
-                screenshot_out,
-            )))
-        }),
-    )
+    tauri_app::run(workspace, ws_themes, cache_themes, initial);
 }

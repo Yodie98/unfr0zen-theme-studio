@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "unfr0zen Theme Studio",
+  "version": "0.3.0",
+  "identifier": "com.yodie.unfr0zen-theme-studio",
+  "build": {
+    "frontendDist": "../studio-ui/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "unfr0zen Theme Studio",
+        "width": 1140,
+        "height": 760,
+        "minWidth": 960,
+        "minHeight": 680,
+        "backgroundColor": "#09090b",
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/icon.png"
+    ]
+  }
+}

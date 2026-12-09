@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability for unfr0zen Theme Studio",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

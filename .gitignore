@@ -4,5 +4,10 @@
 .studio/
 studio/target/
 studio/bin/
+studio/gen/
+studio-ui/node_modules/
+studio-ui/dist/
+*.tsbuildinfo
+backups/
 previews/
 *.log

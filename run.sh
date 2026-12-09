@@ -11,7 +11,7 @@ prebuilt="$root/studio/bin/unfr0zen-theme-studio"
 repo="Yodie98/unfr0zen-theme-studio"
 
 src_newer_than() {
-    find "$root/studio/src" "$root/studio/Cargo.toml" -newer "$1" -print -quit 2>/dev/null | grep -q .
+    find "$root/studio/src" "$root/studio/Cargo.toml" "$root/studio-ui/src" -newer "$1" -print -quit 2>/dev/null | grep -q .
 }
 
 download_prebuilt() {
@@ -47,6 +47,11 @@ build_from_source() {
     if [ ! -f "$root/vendor/unfr0zen/crates/nestlocal-theme/src/engine/theme.rs" ]; then
         echo "Initializing vendor/unfr0zen submodule..." >&2
         git -C "$root" submodule update --init --depth 1 vendor/unfr0zen
+    fi
+    if [ ! -f "$root/studio-ui/dist/index.html" ] || [ ! -d "$root/studio-ui/node_modules" ]; then
+        (cd "$root/studio-ui" && npm ci && npm run build)
+    elif find "$root/studio-ui/src" -newer "$root/studio-ui/dist/index.html" -print -quit 2>/dev/null | grep -q .; then
+        (cd "$root/studio-ui" && npm run build)
     fi
     cargo build --release --manifest-path "$root/studio/Cargo.toml"
 }

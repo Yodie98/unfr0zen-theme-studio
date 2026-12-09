@@ -611,9 +611,10 @@ local function draw_room_dot(gfx, c, a, opacity)
   if opacity <= 0.01 then
     return
   end
-  local x, y = geom.polar(c, R.r, a)
-  gfx:circle(x, y, R.room_r + 2, color.with_alpha("#060912", 0.75 * opacity))
-  gfx:circle(x, y, R.room_r, color.with_alpha(WHITE, 0.80 * opacity))
+  local x1, y1 = geom.polar(c, R.r - 8.5, a)
+  local x2, y2 = geom.polar(c, R.r + 8.5, a)
+  gfx:line(x1, y1, x2, y2, 6.5, color.with_alpha("#060912", 0.78 * opacity))
+  gfx:line(x1, y1, x2, y2, 3.2, color.with_alpha(WHITE, 0.98 * opacity))
 end
 
 local function draw_hero_temp(gfx, value, unit, cx, base_y, size, text_color)
