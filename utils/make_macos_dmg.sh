@@ -31,7 +31,9 @@ if [ -f "$root/assets/icon.png" ] && command -v sips >/dev/null 2>&1 && command 
 fi
 
 version=$(awk -F'"' '/^version *= *"/ {print $2; exit}' "$root/studio/Cargo.toml")
-version=${version:-0.2.1}
+version=${version:-0.2.3}
+
+printf 'APPL????' >"$app_dir/Contents/PkgInfo"
 
 cat >"$app_dir/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -56,13 +58,23 @@ cat >"$app_dir/Contents/Info.plist" <<EOF
     <string>${version}</string>
     <key>CFBundleVersion</key>
     <string>${version}</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.developer-tools</string>
     <key>LSMinimumSystemVersion</key>
     <string>12.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
 </dict>
 </plist>
 EOF
+
+# Ad-hoc sign the .app bundle so Apple Silicon Gatekeeper recognizes a valid sealed bundle.
+if command -v codesign >/dev/null 2>&1; then
+    codesign --force --deep --sign - "$app_dir"
+    codesign --verify --deep --strict "$app_dir"
+fi
 
 dmg_root="$stage/dmg"
 mkdir -p "$dmg_root"

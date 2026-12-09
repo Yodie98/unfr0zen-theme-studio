@@ -74,6 +74,7 @@ jobs:
         run: |
           mkdir -p dist
           BIN_PATH="studio/target/${{ matrix.target }}/release/${{ matrix.bin }}"
+          codesign --force --sign - "$BIN_PATH"
           COPYFILE_DISABLE=1 tar -C "studio/target/${{ matrix.target }}/release" -czf "dist/${{ matrix.tar_asset }}" "${{ matrix.bin }}"
           sh utils/make_macos_dmg.sh "$BIN_PATH" "dist/${{ matrix.dmg_asset }}"
 

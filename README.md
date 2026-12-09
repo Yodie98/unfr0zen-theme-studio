@@ -50,11 +50,11 @@ When opened standalone, Studio automatically creates a clean workspace folder fo
 <details>
 <summary>First-open notes (unsigned macOS / Windows builds) and building from source</summary>
 
-- **macOS:** Builds are currently unsigned. If Gatekeeper blocks the app on first launch, clear the quarantine attribute once:
+- **macOS:** Builds are ad-hoc signed (not Apple-notarized). If Gatekeeper blocks the app on first launch, clear the quarantine attribute once:
   ```sh
-  xattr -cr "/Applications/unfr0zen Theme Studio.app"
+  xattr -dr com.apple.quarantine "/Applications/unfr0zen Theme Studio.app"
   ```
-  (or Right-click → **Open**). For a downloaded CLI binary, run `xattr -d com.apple.quarantine <binary>`.
+  (or allow it under **System Settings → Privacy & Security**). For a downloaded CLI binary, run `xattr -d com.apple.quarantine <binary>`.
 - **Windows:** Clear the downloaded file's Mark-of-the-Web in PowerShell once:
   ```powershell
   Unblock-File .\unfr0zen-theme-studio-windows-x86_64.exe
@@ -99,6 +99,7 @@ Studio mirrors both Nest display resolutions and frame-rate budgets so you catch
 - **Catalog:** Browse live Official and Community themes from [`unfr0zen/themes`](https://github.com/unfr0zen/themes) with clickable GitHub author and `Source ↗` links, filter by `Official` / `Community` / `Ready`, import `.tar.gz` bundles, preview cleanly from cache, or **`Remix`** any dial into your workspace.
 - **Studio:** Live 250 ms hot-reload, **Match Nest (60 / 30 FPS)** pacing, live **ARMv7 frame-budget badge** (`OK` / `Heavy` / `Over budget`), every thermostat mode (`Heat`, `Cool`, `Heat·Cool`, `Eco`, `Off`), all 15 Home Assistant weather conditions, interactive ring turning, clock & status flags, 12-scene validator, `.tar.gz` export, and one-click SSH deploy.
 - **Origin Badges:** Every theme is tagged **`Official`**, **`Community`**, or **`Remix`** across the switcher and catalog.
+- **Deploying to Your Thermostat (SSH):** Pushing a theme from **Advanced → Deploy & Activate** copies it to `/media/scratch/.unfr0zen/themes/<id>` and reloads live — no reboot or reflashing. Once deployed, it automatically appears in the **Nest screen's Theme menu** as well as your **Home Assistant theme selector (MQTT, Zigbee, or Matter)**, and you can switch back to **Stock** anytime with one click. *(Requires SSH enabled in `unfr0zen`; wake the Nest screen if Wi-Fi is asleep.)*
 
 ---
 
@@ -154,3 +155,7 @@ Once your custom theme passes `check` and looks great on your thermostat, share 
 1. Follow **[Contribute a theme](https://github.com/unfr0zen/themes#contribute-a-theme)** in [`unfr0zen/themes`](https://github.com/unfr0zen/themes).
 2. Add a `LICENSE` (plus font/asset licenses) and a [`metadata.json`](https://github.com/unfr0zen/themes/blob/main/metadata.schema.json) (see `themes/solstice/metadata.json` for a complete example).
 3. Open a pull request — CircleCI validates and renders your theme across every state, and merged themes are automatically signed and published to the marketplace.
+
+---
+
+<sub>Community-built companion tool for <a href="https://github.com/unfr0zen/unfr0zen">unfr0zen</a>, embedding its <code>nestlocal-theme</code> Lua runtime and software renderer.</sub>
