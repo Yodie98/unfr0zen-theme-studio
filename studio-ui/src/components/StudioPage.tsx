@@ -796,32 +796,86 @@ export function StudioPage({
                 <CardContent className="grid grid-cols-2 gap-2 text-xs">
                   {(
                     [
-                      ["leaf_on", "Nest Leaf"],
-                      ["fan_on", "Fan running"],
-                      ["eco", "Eco mode"],
-                      ["locked", "PIN Locked"],
-                      ["preconditioning", "Early-On"],
-                      ["sunblock", "Sunblock"],
-                      ["aux", "Aux heat"],
-                      ["emergency", "Emergency heat"],
-                      ["safety_active", "Safety active"],
+                      [
+                        "leaf_on",
+                        "Nest Leaf",
+                        "Green energy-saving indicator shown whenever your target temperature is efficient (even in normal Heat or Cool mode).",
+                      ],
+                      [
+                        "fan_on",
+                        "Fan running",
+                        "HVAC circulation fan is running independently of active heating or cooling.",
+                      ],
+                      [
+                        "eco",
+                        "Eco mode",
+                        "Away / energy-saving operating mode holding wider Eco temperature bounds instead of your regular setpoint.",
+                      ],
+                      [
+                        "locked",
+                        "PIN Locked",
+                        "Thermostat is locked with a PIN, restricting manual temperature changes on the dial.",
+                      ],
+                      [
+                        "preconditioning",
+                        "Early-On",
+                        "Preheating or precooling early so the home reaches your scheduled target temperature on time.",
+                      ],
+                      [
+                        "sunblock",
+                        "Sunblock",
+                        "Nest detected direct sunlight on the thermostat and is compensating its temperature reading.",
+                      ],
+                      [
+                        "aux",
+                        "Aux heat",
+                        "Backup furnace or electric heat strips assisting a heat pump during very cold weather.",
+                      ],
+                      [
+                        "emergency",
+                        "Emergency heat",
+                        "Heat-pump override: disables the outdoor heat pump and runs only the backup heat source.",
+                      ],
+                      [
+                        "safety_active",
+                        "Safety active",
+                        "Freeze or extreme-heat protection forced HVAC on even while the thermostat is set to Off or Eco.",
+                      ],
                     ] as const
-                  ).map(([key, label]) => (
-                    <label key={key} className="flex items-center justify-between gap-2 cursor-pointer">
-                      <span className="text-muted-foreground">{label}</span>
-                      <Switch
-                        checked={Boolean(sim[key])}
-                        onCheckedChange={(v) => patchSim({ [key]: v } as Partial<SimState>, key === "leaf_on")}
-                      />
-                    </label>
+                  ).map(([key, label, desc]) => (
+                    <Tooltip key={key}>
+                      <TooltipTrigger asChild>
+                        <label className="flex items-center justify-between gap-2 cursor-pointer">
+                          <span className="text-muted-foreground underline decoration-dotted decoration-border underline-offset-4">
+                            {label}
+                          </span>
+                          <Switch
+                            checked={Boolean(sim[key])}
+                            onCheckedChange={(v) => patchSim({ [key]: v } as Partial<SimState>, key === "leaf_on")}
+                          />
+                        </label>
+                      </TooltipTrigger>
+                      <TooltipContent side="left" className="max-w-[230px] leading-snug">
+                        {desc}
+                      </TooltipContent>
+                    </Tooltip>
                   ))}
-                  <label className="flex items-center justify-between gap-2 cursor-pointer">
-                    <span className="text-muted-foreground">Missing weather</span>
-                    <Switch
-                      checked={!sim.show_outdoor}
-                      onCheckedChange={(v) => patchSim({ show_outdoor: !v })}
-                    />
-                  </label>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <label className="flex items-center justify-between gap-2 cursor-pointer">
+                        <span className="text-muted-foreground underline decoration-dotted decoration-border underline-offset-4">
+                          Missing weather
+                        </span>
+                        <Switch
+                          checked={!sim.show_outdoor}
+                          onCheckedChange={(v) => patchSim({ show_outdoor: !v })}
+                        />
+                      </label>
+                    </TooltipTrigger>
+                    <TooltipContent side="left" className="max-w-[230px] leading-snug">
+                      Simulates unavailable outdoor weather/forecast data to verify graceful theme fallback.
+                    </TooltipContent>
+                  </Tooltip>
                 </CardContent>
               </Card>
 
